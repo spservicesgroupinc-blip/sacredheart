@@ -1,97 +1,126 @@
 @import "tailwindcss";
-@import "@fontsource-variable/public-sans/index.css";
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/manrope/index.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Orange means one thing: rent is owed (plus where you are in the menu). Buttons are black. */
+/* The "Operations" system, chosen by the owner on December 28, 2026: a cool grey canvas,
+   white bordered panels, one green primary and a navy rail. Green is the only action color.
+   Red still means danger and amber still means waiting. */
 :root {
-  --c-canvas: #fcfcfa;
-  --c-primary: #171615;
-  --c-primary-pressed: #3a3633;
-  --c-on-primary: #f8f6f4;
-  --c-surface: #ffffff;
-  --c-neutral: #efefeb;
-  --c-heading: #171615;
-  --c-body: #2f2c29;
-  --c-subtext: #65665e;
-  --c-hairline: #deded8;
-  --c-control: #85867e;
-  --c-brand: #ff772e;
-  --c-brand-pressed: #ff7d26;
-  --c-brand-soft: #ffebdf;
-  --c-on-brand: #171615;
-  --c-accent: #ad3f0a;
-  --c-ink: #141312;
-  --c-ink-raised: #2f2c2a;
-  --c-on-ink: #f8f6f4;
-  --c-on-ink-muted: #c4c3bf;
+  --c-canvas: oklch(0.966 0.006 245);
+  --c-surface: oklch(0.997 0.002 245);
+  --c-neutral: oklch(0.945 0.008 245);
+  --c-hairline: oklch(0.9 0.008 245);
+  --c-rule: var(--c-hairline);
+  --c-control: oklch(0.855 0.012 248);
+  --c-edge: var(--c-control);
+  /* The navy family: the rail and the dark panels. The same in both appearances. */
+  --c-ink: oklch(0.24 0.035 250);
+  --c-ink-raised: oklch(0.31 0.045 250);
+  --c-on-ink: oklch(0.95 0.008 250);
+  --c-on-ink-muted: oklch(0.7 0.032 252);
+  --c-side: var(--c-ink);
+  --c-side-2: var(--c-ink-raised);
+  --c-on-side: var(--c-on-ink);
+  --c-on-side-2: var(--c-on-ink-muted);
+  /* Green is the one primary, on every screen. */
+  --c-primary: oklch(0.45 0.13 152);
+  --c-primary-pressed: oklch(0.4 0.13 152);
+  --c-on-primary: oklch(0.985 0.004 150);
+  --c-brand: var(--c-primary);
+  --c-brand-pressed: var(--c-primary-pressed);
+  --c-brand-soft: color-mix(in oklab, var(--c-primary) 10%, var(--c-surface));
+  --c-on-brand: var(--c-on-primary);
+  --c-accent: oklch(0.4 0.12 152);
+  --c-heading: oklch(0.23 0.02 255);
+  --c-body: oklch(0.41 0.02 252);
+  --c-subtext: oklch(0.53 0.018 252);
+  --c-success: oklch(0.44 0.12 152);
+  --c-success-soft: color-mix(in oklab, var(--c-success) 11%, var(--c-surface));
+  --c-warning: oklch(0.45 0.11 62);
+  --c-warning-soft: color-mix(in oklab, oklch(0.75 0.13 70) 26%, var(--c-surface));
+  --c-danger: oklch(0.5 0.19 27);
+  --c-danger-soft: color-mix(in oklab, var(--c-danger) 8%, var(--c-surface));
+  /* Emergency panels: the same solid red in light and dark. */
+  --c-emergency: #b3102a;
+  --c-on-emergency: #ffffff;
+  --c-info: oklch(0.45 0.13 260);
+  --c-info-soft: color-mix(in oklab, var(--c-info) 10%, var(--c-surface));
+  --c-scrim: color-mix(in srgb, var(--c-ink) 60%, transparent);
+  --c-wash: color-mix(in oklab, var(--c-ink) 4%, var(--c-canvas));
   --c-paper: #fefefe;
   --c-paper-text: #1f1f1f;
   --c-paper-muted: #595959;
   --c-paper-line: #d9d9d9;
-  --c-success: #166534;
-  --c-success-soft: #e8f6ed;
-  --c-warning: #6b5200;
-  --c-warning-soft: #fff5c2;
-  --c-danger: #b3102a;
-  --c-danger-soft: #fde8eb;
-  /* Emergency panels: the same solid red in light and dark. */
-  --c-emergency: #b3102a;
-  --c-on-emergency: #ffffff;
-  --c-info: #1d4ed8;
-  --c-info-soft: #e8effd;
-  --c-scrim: rgb(20 19 18 / 0.6);
-  --f-sans: "Public Sans Variable", "Segoe UI", Arial, sans-serif;
-  --f-big: var(--f-sans);
-  --f-name: Georgia, "Times New Roman", serif;
+  --f-sans: "Inter Variable", system-ui, "Segoe UI", Arial, sans-serif;
+  --f-big: "Manrope Variable", var(--f-sans);
+  --f-name: var(--f-big);
   --f-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --rail: clamp(11.5rem, 17vw, 14rem);
-  --nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  --rail: clamp(13rem, 15vw, 14.5rem);
+  --nav-h: calc(3.375rem + env(safe-area-inset-bottom));
+  /* The one drop shadow, for floating menus only. */
+  --s-float: 0 0.25rem 1rem oklch(0.2 0.02 255 / 0.25);
 
   /* The dark value of each color above. */
-  --d-canvas: #211f1d;
-  --d-primary: #f8f6f4;
-  --d-primary-pressed: #dcd7d2;
-  --d-on-primary: #171615;
-  --d-surface: #35322f;
-  --d-neutral: #4a4642;
-  --d-heading: #f8f6f4;
-  --d-body: #e6e2de;
-  --d-subtext: #c4c3bf;
-  --d-hairline: #4a4642;
-  --d-control: #978f87;
-  --d-brand: #ff772e;
-  --d-brand-pressed: #ff7d26;
-  --d-brand-soft: #5a3014;
-  --d-accent: #ff9a57;
-  --d-success: #86d3a0;
-  --d-success-soft: #1f3a2a;
-  --d-warning: #e8cf6a;
-  --d-warning-soft: #3d3820;
-  --d-danger: #f7a3ae;
-  --d-danger-soft: #472a30;
-  --d-info: #a5c4f5;
-  --d-info-soft: #263752;
-  --d-scrim: rgb(0 0 0 / 0.65);
+  --d-canvas: oklch(0.16 0.012 250);
+  --d-surface: oklch(0.21 0.015 250);
+  --d-neutral: oklch(0.27 0.018 250);
+  --d-hairline: oklch(0.3 0.015 250);
+  --d-control: oklch(0.45 0.02 250);
+  --d-ink: oklch(0.24 0.035 250);
+  --d-ink-raised: oklch(0.31 0.045 250);
+  --d-on-ink: oklch(0.95 0.008 250);
+  --d-on-ink-muted: oklch(0.7 0.032 252);
+  --d-primary: oklch(0.52 0.13 152);
+  --d-primary-pressed: oklch(0.47 0.13 152);
+  --d-on-primary: oklch(0.985 0.004 150);
+  --d-brand: oklch(0.52 0.13 152);
+  --d-brand-pressed: oklch(0.47 0.13 152);
+  --d-brand-soft: color-mix(in oklab, var(--d-brand) 16%, var(--d-surface));
+  --d-accent: oklch(0.75 0.11 152);
+  --d-heading: oklch(0.96 0.005 250);
+  --d-body: oklch(0.9 0.01 250);
+  --d-subtext: oklch(0.68 0.02 250);
+  --d-success: oklch(0.7 0.12 152);
+  --d-success-soft: color-mix(in oklab, var(--d-success) 18%, var(--d-surface));
+  --d-warning: oklch(0.78 0.12 75);
+  --d-warning-soft: color-mix(in oklab, oklch(0.75 0.13 70) 22%, var(--d-surface));
+  --d-danger: oklch(0.72 0.15 27);
+  --d-danger-soft: color-mix(in oklab, var(--d-danger) 20%, var(--d-surface));
+  --d-info: oklch(0.72 0.1 250);
+  --d-info-soft: color-mix(in oklab, var(--d-info) 18%, var(--d-surface));
+  --d-scrim: rgb(4 8 14 / 0.7);
+  --d-wash: color-mix(in oklab, var(--d-ink) 8%, var(--d-canvas));
+  --d-s-float: 0 0.25rem 1rem oklch(0 0 0 / 0.45);
 
   color-scheme: light;
 }
 
 :root.dark {
   --c-canvas: var(--d-canvas);
+  --c-surface: var(--d-surface);
+  --c-neutral: var(--d-neutral);
+  --c-hairline: var(--d-hairline);
+  --c-control: var(--d-control);
+  --c-ink: var(--d-ink);
+  --c-ink-raised: var(--d-ink-raised);
+  --c-on-ink: var(--d-on-ink);
+  --c-on-ink-muted: var(--d-on-ink-muted);
+  --c-side: var(--d-ink);
+  --c-side-2: var(--d-ink-raised);
+  --c-on-side: var(--d-on-ink);
+  --c-on-side-2: var(--d-on-ink-muted);
   --c-primary: var(--d-primary);
   --c-primary-pressed: var(--d-primary-pressed);
   --c-on-primary: var(--d-on-primary);
-  --c-surface: var(--d-surface);
-  --c-neutral: var(--d-neutral);
-  --c-heading: var(--d-heading);
-  --c-body: var(--d-body);
-  --c-subtext: var(--d-subtext);
-  --c-hairline: var(--d-hairline);
-  --c-control: var(--d-control);
   --c-brand: var(--d-brand);
   --c-brand-pressed: var(--d-brand-pressed);
   --c-brand-soft: var(--d-brand-soft);
+  --c-on-brand: var(--d-on-primary);
   --c-accent: var(--d-accent);
+  --c-heading: var(--d-heading);
+  --c-body: var(--d-body);
+  --c-subtext: var(--d-subtext);
   --c-success: var(--d-success);
   --c-success-soft: var(--d-success-soft);
   --c-warning: var(--d-warning);
@@ -101,34 +130,40 @@
   --c-info: var(--d-info);
   --c-info-soft: var(--d-info-soft);
   --c-scrim: var(--d-scrim);
+  --c-wash: var(--d-wash);
+  --c-rule: var(--d-hairline);
+  --c-edge: var(--d-control);
+  --s-float: var(--d-s-float);
   color-scheme: dark;
 }
 
 @theme inline {
   --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-neutral: var(--c-neutral);
+  --color-hairline: var(--c-hairline);
+  --color-rule: var(--c-rule);
+  --color-control: var(--c-control);
+  --color-edge: var(--c-edge);
+  --color-ink: var(--c-ink);
+  --color-ink-raised: var(--c-ink-raised);
+  --color-on-ink: var(--c-on-ink);
+  --color-on-ink-muted: var(--c-on-ink-muted);
+  --color-side: var(--c-side);
+  --color-side-2: var(--c-side-2);
+  --color-on-side: var(--c-on-side);
+  --color-on-side-2: var(--c-on-side-2);
   --color-primary: var(--c-primary);
   --color-primary-pressed: var(--c-primary-pressed);
   --color-on-primary: var(--c-on-primary);
-  --color-surface: var(--c-surface);
-  --color-neutral: var(--c-neutral);
-  --color-heading: var(--c-heading);
-  --color-body: var(--c-body);
-  --color-subtext: var(--c-subtext);
-  --color-hairline: var(--c-hairline);
-  --color-control: var(--c-control);
   --color-brand: var(--c-brand);
   --color-brand-pressed: var(--c-brand-pressed);
   --color-brand-soft: var(--c-brand-soft);
   --color-on-brand: var(--c-on-brand);
   --color-accent: var(--c-accent);
-  --color-ink: var(--c-ink);
-  --color-ink-raised: var(--c-ink-raised);
-  --color-on-ink: var(--c-on-ink);
-  --color-on-ink-muted: var(--c-on-ink-muted);
-  --color-paper: var(--c-paper);
-  --color-paper-text: var(--c-paper-text);
-  --color-paper-muted: var(--c-paper-muted);
-  --color-paper-line: var(--c-paper-line);
+  --color-heading: var(--c-heading);
+  --color-body: var(--c-body);
+  --color-subtext: var(--c-subtext);
   --color-success: var(--c-success);
   --color-success-soft: var(--c-success-soft);
   --color-warning: var(--c-warning);
@@ -139,6 +174,12 @@
   --color-on-emergency: var(--c-on-emergency);
   --color-info: var(--c-info);
   --color-info-soft: var(--c-info-soft);
+  --color-paper: var(--c-paper);
+  --color-paper-text: var(--c-paper-text);
+  --color-paper-muted: var(--c-paper-muted);
+  --color-paper-line: var(--c-paper-line);
+  --color-wash: var(--c-wash);
+  --shadow-float: var(--s-float);
 
   --font-sans: var(--f-sans);
   --font-big: var(--f-big);
@@ -151,15 +192,16 @@
   --text-label--line-height: 1.5;
   --text-copy: 1rem;
   --text-copy--line-height: 1.5;
-  --text-section: 1.25rem;
-  --text-section--line-height: 1.1;
-  --text-title: 1.5rem;
-  --text-title--line-height: 1.05;
-  --text-display: clamp(1.75rem, 3vw, 2.125rem);
+  --text-section: 1.0625rem;
+  --text-section--line-height: 1.2;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.15;
+  --text-display: 1.375rem;
   --text-display--line-height: 1.15;
 
-  --radius-control: 4px;
-  --radius-sheet: 6px;
+  --radius-control: 6px;
+  --radius-sheet: 8px;
+  --radius-card: 8px;
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -182,8 +224,11 @@
     -webkit-tap-highlight-color: transparent;
   }
   h1, h2, h3 { color: var(--c-heading); font-weight: 600; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
-  h1, h2 { font-family: var(--f-big); letter-spacing: -.025em; }
-  h1 { font-weight: 680; }
+  h1, h2 { font-family: var(--f-big); }
+  h1 { letter-spacing: -.02em; }
+  h2 { letter-spacing: -.01em; }
+  h1 { font-weight: 800; }
+  h2 { font-weight: 700; }
   p { text-wrap: pretty; }
   button, a, input, select, textarea { touch-action: manipulation; }
   button, select, summary { cursor: pointer; }
@@ -196,9 +241,30 @@
 @utility money { font-variant-numeric: tabular-nums; }
 @utility display-tight { font-family: var(--f-big); }
 /* A unit number, set like the number on a door. */
-@utility door { font-family: var(--f-big); font-weight: 600; line-height: 0.85; font-variant-numeric: normal; }
+@utility door { font-family: var(--f-big); font-weight: 700; line-height: 0.85; font-variant-numeric: normal; }
 @utility pt-safe { padding-top: env(safe-area-inset-top); }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+/* A bordered white block: the app's one panel style. */
+@utility panel { background: var(--c-surface); border: 1px solid var(--c-rule); border-radius: var(--radius-sheet); }
+
+/* Status chips: small pills over a wash of their own color. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--c-neutral);
+  color: var(--c-body);
+  white-space: nowrap;
+}
+.chip-good { background: var(--c-success-soft); color: var(--c-success); }
+.chip-late { background: var(--c-danger-soft); color: var(--c-danger); }
+.chip-part { background: var(--c-warning-soft); color: var(--c-warning); }
+.chip-brand { background: var(--c-brand-soft); color: var(--c-accent); }
+.chip-solid { background: var(--c-emergency); color: var(--c-on-emergency); }
 
 /* The screen behind a sheet steps back while the sheet is open. */
 .parallax-backdrop-active,

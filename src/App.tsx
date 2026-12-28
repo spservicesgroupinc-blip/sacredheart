@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, {lazy, Suspense, useEffect, useRef, useState} from 'react';
+import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
 import {UnitDetailSheet} from './components/modals/UnitDetailSheet';
 import {OfflineIndicator} from './components/OfflineIndicator';
@@ -12,6 +12,7 @@ import {isWaiting, OwnerRepairs} from './components/owner/OwnerRepairs';
 import {OwnerUnits} from './components/owner/OwnerUnits';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {PWAUpdatePrompt} from './components/PWAUpdatePrompt';
+import {buttonClass} from './components/ui/controls';
 import {DemoPayment} from './components/tenant/DemoPayment';
 import {IssueThread} from './components/tenant/issues/IssueThread';
 import {clearReportDraft, ReportIssue} from './components/tenant/issues/ReportIssue';
@@ -22,6 +23,7 @@ import {calculateLeaseBalance} from './lib/pmEngine';
 import {leaseFor} from './lib/rent';
 import {type OwnerTab, ownerTabs, parseLaunchIntent, type TenantTab, tenantTabs} from './lib/pwaNavigation';
 import {logout, type Portfolio, type Send} from './Portfolio';
+import type {PMDatabase} from './types/pm';
 
 const HiddenOwnerScreen = lazy(() =>
   import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenOwnerScreen})),
@@ -30,6 +32,242 @@ const HiddenTenantScreen = lazy(() =>
   import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenTenantScreen})),
 );
 const THEME_STORAGE_KEY = 'keystone_pm_theme_v1';
+/** The rail navy, oklch(0.24 0.035 250), for the browser and phone chrome. */
+const NAVY = '#12202F';
+
+/** Small stroke icons for the rail only: chrome, never a replacement for a label. */
+const RAIL_ICONS: Record<string, React.ReactNode> = {
+  rent: <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z" />,
+  home: <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z" />,
+  ledger: (
+    <>
+      <path d="M4 5h16v14H4z" />
+      <path d="M4 10h16M9 10v9" />
+    </>
+  ),
+  repairs: <path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6 7.4 20l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4Z" />,
+  contractors: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1.5-4 5-5 8-5s6.5 1 8 5" />
+    </>
+  ),
+  units: (
+    <>
+      <path d="M4 21V8l8-4 8 4v13" />
+      <path d="M9 21v-5h6v5M9 11h.01M15 11h.01" />
+    </>
+  ),
+  records: (
+    <>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M9 12h6M9 16h6" />
+    </>
+  ),
+  report: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8v5M12 16h.01" />
+    </>
+  ),
+  alerts: <path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0" />,
+  chat: (
+    <>
+      <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4V6Z" />
+      <path d="M8.5 8.5h7M8.5 11.5h4" />
+    </>
+  ),
+  forms: (
+    <>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M9 12h6M9 16h6" />
+    </>
+  ),
+};
+
+/** The landlord's menu, grouped the way the work is grouped. */
+const RAIL_GROUPS: {name: string; keys: string[]}[] = [
+  {name: 'Money', keys: ['rent', 'ledger']},
+  {name: 'Work', keys: ['repairs', 'contractors']},
+  {name: 'Properties', keys: ['units', 'records']},
+];
+
+interface SearchResult {
+  id: string;
+  kind: 'Unit' | 'Ticket';
+  title: string;
+  where: string;
+  unit: string;
+}
+
+/** The desktop top-bar search: units and tenants first, then ticket titles. */
+function TopSearch({
+  db,
+  onUnit,
+  onTicket,
+}: {
+  db: PMDatabase;
+  onUnit: (unit: string) => void;
+  onTicket: (ticket: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const [showing, setShowing] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setShowing(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [showing]);
+  const needle = text.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (needle.length < 2) return [] as SearchResult[];
+    const tenantOf = new Map(db.leases.map((l) => [l.unit_id, l.tenant_name]));
+    const found: SearchResult[] = [];
+    for (const u of db.properties_units) {
+      const tenant = tenantOf.get(u.unit_id);
+      if (u.unit_number.toLowerCase().includes(needle) || (tenant ?? '').toLowerCase().includes(needle))
+        found.push({
+          id: u.unit_id,
+          kind: 'Unit',
+          title: tenant || `Unit ${u.unit_number}`,
+          where: `Unit ${u.unit_number}, ${u.property_name}`,
+          unit: u.unit_id,
+        });
+    }
+    for (const t of db.maintenance_tickets) {
+      if (!t.issue_summary.toLowerCase().includes(needle)) continue;
+      const u = db.properties_units.find((x) => x.unit_id === t.unit_id);
+      found.push({
+        id: t.ticket_id,
+        kind: 'Ticket',
+        title: t.issue_summary,
+        where: u ? `Unit ${u.unit_number}, ${u.property_name}` : '',
+        unit: '',
+      });
+    }
+    return found.slice(0, 6);
+  }, [needle, db]);
+  const choose = (r: SearchResult) => {
+    setShowing(false);
+    setText('');
+    if (r.kind === 'Unit') onUnit(r.unit);
+    else onTicket(r.id);
+  };
+  return (
+    <div
+      className="top-search relative w-full max-w-sm"
+      onKeyDown={(e) => e.key === 'Escape' && setShowing(false)}
+    >
+      <label className="flex h-8 items-center gap-2 rounded-control border border-transparent bg-neutral px-2.5 text-subtext focus-within:border-edge focus-within:bg-surface">
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+          className="shrink-0"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setShowing(true);
+          }}
+          onFocus={() => setShowing(true)}
+          aria-label="Search tenants, units and tickets"
+          placeholder="Search tenants, units and tickets"
+          className="min-w-0 flex-1 border-0 bg-transparent text-meta text-heading outline-none placeholder:text-subtext"
+        />
+      </label>
+      {showing && needle.length >= 2 && (
+        <div className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-card border border-hairline bg-surface p-1 shadow-float">
+          {results.length === 0 ? (
+            <p className="px-2 py-2 text-meta text-subtext">No matches.</p>
+          ) : (
+            results.map((r) => (
+              <button
+                key={`${r.kind}-${r.id}`}
+                type="button"
+                onClick={() => choose(r)}
+                className="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-neutral"
+              >
+                <span className="chip">{r.kind}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-label font-medium text-heading">{r.title}</span>
+                  <span className="block truncate text-meta text-subtext">{r.where}</span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The notifications bell: what is waiting on the owner, nothing else. */
+function Bell({items}: {items: {id: string; text: string; go: () => void}[]}) {
+  const [showing, setShowing] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setShowing(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [showing]);
+  return (
+    <div className="relative" onKeyDown={(e) => e.key === 'Escape' && setShowing(false)} ref={box}>
+      <button
+        type="button"
+        aria-label={items.length ? `Notifications, ${items.length} waiting` : 'Notifications'}
+        aria-expanded={showing}
+        onClick={() => setShowing((o) => !o)}
+        className="relative grid h-11 w-11 place-items-center rounded-control text-body hover:bg-neutral hover:text-heading"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0" />
+        </svg>
+        {items.length > 0 && (
+          <span aria-hidden="true" className="bell-count">
+            {items.length}
+          </span>
+        )}
+      </button>
+      {showing && (
+        <div className="absolute right-0 top-full z-30 mt-1 w-72 rounded-card border border-hairline bg-surface p-1 shadow-float">
+          {items.length === 0 ? (
+            <p className="px-3 py-2 text-meta text-subtext">Nothing needs you right now.</p>
+          ) : (
+            items.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  setShowing(false);
+                  n.go();
+                }}
+                className="block w-full rounded-control px-3 py-2 text-left text-meta text-body hover:bg-neutral"
+              >
+                {n.text}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface AppProps {
   p: Portfolio;
@@ -57,11 +295,20 @@ export default function App({p, send, switchView}: AppProps) {
   }, []);
   const [ownerTab, setOwnerTab] = useState<OwnerTab>(launch.recordPayment ? 'rent' : launch.ownerTab);
   const [tenantTab, setTenantTab] = useState<TenantTab>(launch.tenantTab);
+  // The ticket the top-bar search jumped to, until the owner moves on.
+  const [focusTicket, setFocusTicket] = useState('');
+  useEffect(() => {
+    if (ownerTab !== 'repairs') setFocusTicket('');
+  }, [ownerTab]);
   const [darkMode, setDarkMode] = useState(() => {
     try {
-      return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+      // A choice the owner made wins; otherwise the app follows the system.
+      if (stored === 'dark') return true;
+      if (stored === 'light') return false;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
     } catch {
-      return false;
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
     }
   });
 
@@ -105,7 +352,7 @@ export default function App({p, send, switchView}: AppProps) {
       meta.setAttribute('name', 'theme-color');
       document.head.appendChild(meta);
     }
-    meta.setAttribute('content', '#141312'); // the top bar is ink in both appearances
+    meta.setAttribute('content', NAVY); // the top bar is navy in both appearances
   }, [darkMode]);
 
   const sheetOpen = !!open || !!recording;
@@ -171,7 +418,9 @@ export default function App({p, send, switchView}: AppProps) {
     setTenantTab(tab);
   };
 
-  const emergencies = tenant ? 0 : db.maintenance_tickets.filter((t) => isWaiting(t, p.cases)).length;
+  /** Unanswered emergencies, the same ones OwnerRent counts. */
+  const waitingRepairs = tenant ? [] : db.maintenance_tickets.filter((t) => isWaiting(t, p.cases));
+  const emergencies = waitingRepairs.length;
   const questions = p.lateFees?.filter((q) => !q.added) ?? [];
   const openRepairs = db.maintenance_tickets.filter((t) => t.status !== 'Resolved').length;
   const badges: Partial<Record<OwnerTab, number>> = {rent: questions.length, repairs: openRepairs};
@@ -180,6 +429,54 @@ export default function App({p, send, switchView}: AppProps) {
     : ownerTabs.map((t) => ({...t, go: () => setOwnerTab(t.key), badge: badges[t.key] || undefined}));
   const current = tenant ? tenantTab : ownerTab;
   const items = nav.filter((t) => t.on);
+  const railGroups = RAIL_GROUPS.map((g) => ({name: g.name, links: items.filter((i) => g.keys.includes(i.key))}))
+    .filter((g) => g.links.length > 0);
+  const railLink = ({key, label, go, badge}: (typeof items)[number]) => (
+    <li key={key}>
+      <button
+        type="button"
+        aria-current={current === key ? 'page' : undefined}
+        onClick={go}
+        className={'rail-link' + (current === key ? ' current' : '')}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          {RAIL_ICONS[key]}
+        </svg>
+        {label}
+        {badge && (
+          <span className="rail-count money">
+            {badge}
+            <span className="sr-only"> waiting</span>
+          </span>
+        )}
+      </button>
+    </li>
+  );
+  const wordmark = (
+    <>
+      <span className="mark" aria-hidden="true">
+        SH
+      </span>
+      <span className="wordmark-text">
+        <span className="wordmark-name">Sacred Heart</span>
+        <span className="wordmark-sub">Apartments</span>
+      </span>
+    </>
+  );
+  const bellItems = tenant
+    ? []
+    : [
+        ...questions.map((q) => ({
+          id: q.key,
+          text: `Did ${db.leases.find((l) => l.lease_id === q.lease)?.tenant_name || 'a tenant'} pay another way?`,
+          go: () => setOwnerTab('rent'),
+        })),
+        ...waitingRepairs.map((t) => ({
+          id: t.ticket_id,
+          text: `Emergency: ${t.issue_summary}`,
+          go: () => setOwnerTab('repairs'),
+        })),
+      ];
 
   const selected = db.properties_units.find((u) => u.unit_id === open?.unit);
   const selectedLease = !selected
@@ -196,62 +493,58 @@ export default function App({p, send, switchView}: AppProps) {
   };
   const viewLabel = p.live ? 'Sign out' : tenant ? 'Landlord view' : 'Tenant view';
   const changeView = () => (p.live ? logout() : tenant ? void switchView() : seeAs());
-  const quietLink = 'min-h-11 w-full text-left text-meta text-on-ink-muted hover:text-on-ink';
 
   return (
     <div className={`flex min-h-dvh flex-col bg-canvas text-body ${inThread ? 'chat-shell' : ''}`}>
       <header className="top-bar on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2">
-          <span className="wordmark">
-            Sacred Heart <span>Apartments</span>
-          </span>
-          <div className="flex shrink-0 items-center gap-3">
+          <p className="wordmark min-w-0 truncate">{wordmark}</p>
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+            {!tenant && (
+              <button
+                type="button"
+                onClick={() => setRecording({})}
+                className="min-h-11 rounded-control bg-primary px-3 text-meta font-semibold text-on-primary transition-[background-color,transform] duration-150 ease-settle hover:bg-primary-pressed active:scale-[0.97]"
+              >
+                Record
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-11 text-meta text-on-ink-muted"
+              className="min-h-11 min-w-11 px-1 text-meta text-on-ink-muted"
             >
               {darkMode ? 'Light' : 'Dark'}
             </button>
-            <button type="button" onClick={changeView} className="min-h-11 text-meta font-semibold whitespace-nowrap">
+            <button type="button" onClick={changeView} className="min-h-11 px-1 text-meta font-semibold whitespace-nowrap">
               {viewLabel}
             </button>
           </div>
         </div>
       </header>
 
-      <aside className="on-ink no-print rail fixed inset-y-0 left-0 z-20 hidden w-56 flex-col overflow-y-auto bg-ink py-6 text-on-ink md:flex">
-        <p className="wordmark px-6">
-          Sacred Heart <span>Apartments</span>
-        </p>
-        <nav aria-label="Main menu" className="mt-10 flex-1">
-          <ul>
-            {items.map(({key, label, go, badge}) => (
-              <li key={key}>
-                <button
-                  type="button"
-                  aria-current={current === key ? 'page' : undefined}
-                  onClick={go}
-                  className={'rail-link' + (current === key ? ' current' : '')}
-                >
-                  {label}
-                  {badge && (
-                    <span className="money">
-                      {badge}
-                      <span className="sr-only"> waiting</span>
-                    </span>
-                  )}
-                </button>
-              </li>
+      <aside className="on-ink no-print rail fixed inset-y-0 left-0 z-20 hidden w-(--rail) flex-col overflow-y-auto bg-ink text-on-ink md:flex">
+        <p className="wordmark px-3 pt-2 pb-4">{wordmark}</p>
+        {tenant ? (
+          <nav aria-label="Main menu" className="mt-2 flex-1">
+            <ul>{items.map(railLink)}</ul>
+          </nav>
+        ) : (
+          <nav aria-label="Main menu" className="flex-1">
+            {railGroups.map((g) => (
+              <div key={g.name}>
+                <p className="rail-group">{g.name}</p>
+                <ul>{g.links.map(railLink)}</ul>
+              </div>
             ))}
-          </ul>
-        </nav>
-        <div className="rail-foot mt-8 px-6">
-          <button type="button" onClick={changeView} className={quietLink}>
+          </nav>
+        )}
+        <div className="rail-foot">
+          <button type="button" onClick={changeView} className="rail-link">
             {viewLabel}
           </button>
-          <button type="button" onClick={() => setDarkMode((d) => !d)} className={quietLink}>
+          <button type="button" onClick={() => setDarkMode((d) => !d)} className="rail-link">
             {darkMode ? 'Light mode' : 'Dark mode'}
           </button>
           <PWAInstallButton fullWidth />
@@ -285,6 +578,23 @@ export default function App({p, send, switchView}: AppProps) {
           sheetOpen ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
         }`}
       >
+        {!tenant && (
+          <header className="no-print sticky top-0 z-20 hidden min-h-13 flex-wrap items-center gap-4 border-b border-hairline bg-surface px-6 py-1.5 md:flex">
+            <TopSearch
+              db={db}
+              onUnit={(id) => setOpen({unit: id})}
+              onTicket={(id) => {
+                setOwnerTab('repairs');
+                setFocusTicket(id);
+              }}
+            />
+            <div className="flex-1" />
+            <Bell items={bellItems} />
+            <button type="button" onClick={() => setRecording({})} className={buttonClass('primary')}>
+              Record a payment
+            </button>
+          </header>
+        )}
         <div
           key={screen}
           className={`mx-auto flex w-full flex-1 animate-view-enter flex-col ${
@@ -308,6 +618,7 @@ export default function App({p, send, switchView}: AppProps) {
             <OwnerRepairs
               db={db}
               cases={p.cases}
+              focusTicket={focusTicket}
               onStatus={(ticket, status) =>
                 act(
                   'repair',
@@ -442,10 +753,9 @@ export default function App({p, send, switchView}: AppProps) {
           >
             {label}
             {badge && (
-              <span className="money">
-                {' '}
-                ({badge}
-                <span className="sr-only"> waiting</span>)
+              <span className="tab-count money">
+                {badge}
+                <span className="sr-only"> waiting</span>
               </span>
             )}
           </button>
@@ -486,7 +796,7 @@ export default function App({p, send, switchView}: AppProps) {
       {toast && (
         <div
           role="status"
-          className="no-print fixed right-4 bottom-24 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm md:right-auto md:bottom-6 md:left-60"
+          className="no-print fixed right-4 bottom-24 left-4 z-40 animate-stagger-in rounded-card border border-hairline bg-ink-raised px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm md:right-auto md:bottom-6 md:left-[calc(var(--rail)+1.5rem)]"
         >
           {toast}
         </div>
