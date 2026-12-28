@@ -1,6 +1,5 @@
 import React, {useCallback, useEffect, useId, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {X} from 'lucide-react';
 
 interface SheetProps {
   title: string;
@@ -113,7 +112,7 @@ export const Sheet: React.FC<SheetProps> = ({
           <div className="mx-auto h-1 w-10 rounded-full bg-control sm:hidden" />
           <div className="flex items-start justify-between gap-4 py-2">
             <div className="min-w-0 pt-2">
-              <h2 id={titleId} className="text-section">
+              <h2 id={titleId} className="text-title">
                 {title}
               </h2>
               {subtitle && <p className="mt-1 text-meta text-subtext">{subtitle}</p>}
@@ -122,9 +121,9 @@ export const Sheet: React.FC<SheetProps> = ({
               type="button"
               aria-label={closeLabel}
               onClick={close}
-              className="-mr-2 grid size-12 shrink-0 place-items-center rounded-control text-subtext hover:bg-neutral"
+              className="-mr-2 min-h-12 shrink-0 rounded-control px-2 text-label font-semibold text-heading underline underline-offset-4 hover:bg-neutral"
             >
-              <X className="size-6" aria-hidden="true" />
+              Close
             </button>
           </div>
         </div>

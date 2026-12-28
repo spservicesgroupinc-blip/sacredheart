@@ -86,7 +86,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
 
   return (
     <Sheet
-      title="Log Ledger Entry"
+      title="Log payment"
       subtitle="Adds one line to the rent ledger"
       closeLabel="Close payment sheet"
       onClose={onClose}
@@ -95,7 +95,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
         <form onSubmit={(e) => handleSubmit(e, close)} className="space-y-6 pt-4">
           <div>
             <label htmlFor="payment-lease-select" className={labelClass}>
-              Unit & Tenant
+              Tenant
             </label>
             <select
               id="payment-lease-select"
@@ -115,17 +115,15 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
               })}
             </select>
             <dl>
-              <Line label="Current Balance Due">
-                <span className={selectedBalance > 0 ? 'text-danger' : 'text-success'}>
-                  {money(selectedBalance)}
-                </span>
+              <Line label="Owes now">
+                {money(selectedBalance)}
               </Line>
             </dl>
           </div>
 
           <div role="group" aria-labelledby="entry-type-label">
             <span id="entry-type-label" className={labelClass}>
-              Entry Type
+              Type
             </span>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {ENTRY_TYPES.map((t) => (
@@ -169,7 +167,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
                     setAmount(String(selectedBalance));
                     setError('');
                   }}
-                  className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium text-accent"
+                  className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium text-heading underline underline-offset-4"
                 >
                   Fill ${selectedBalance.toLocaleString()}
                 </button>
@@ -193,7 +191,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
           {(entryType === 'Payment' || entryType === 'Credit') && (
             <div role="group" aria-labelledby="payment-method-label">
               <span id="payment-method-label" className={labelClass}>
-                Payment Method
+                Method
               </span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {METHODS.map((m) => (
@@ -207,7 +205,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
 
           <div>
             <label htmlFor="payment-notes-input" className={labelClass}>
-              Notes (Optional)
+              Notes (optional)
             </label>
             <input
               id="payment-notes-input"
@@ -224,7 +222,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
               Cancel
             </button>
             <button type="submit" className={buttonClass()}>
-              Save to Ledger
+              Save
             </button>
           </div>
         </form>

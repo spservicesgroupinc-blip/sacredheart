@@ -1,12 +1,12 @@
 import React, {useMemo, useState} from 'react';
-import {CreditCard, FileText, Play, Search} from 'lucide-react';
 import {
   LedgerEntryType,
   NoticeLogEntry,
   PMDatabase,
   RentEngineRunReport,
 } from '../../types/pm';
-import {buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {calculateLeaseBalance} from '../../lib/pmEngine';
+import {buttonClass, Door, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
 import {day, money, month} from '../ui/format';
 
 interface OwnerLedgerViewProps {
@@ -33,16 +33,17 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
   const [engineDate, setEngineDate] = useState('2027-01-01');
 
   const leaseMap = useMemo(() => {
-    const map = new Map<string, {tenantName: string; unitNumber: string}>();
+    const map = new Map<string, {tenantName: string; unitNumber: string; owes: boolean}>();
     for (const l of db.leases) {
       const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
       map.set(l.lease_id, {
         tenantName: l.tenant_name,
         unitNumber: u?.unit_number ?? l.unit_id,
+        owes: calculateLeaseBalance(l.lease_id, db.rent_ledger) > 0,
       });
     }
     return map;
-  }, [db.leases, db.properties_units]);
+  }, [db.leases, db.properties_units, db.rent_ledger]);
 
   const filteredLedger = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -78,7 +79,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
 
   return (
     <Page
-      title="Ledger & Automated Notices"
+      title="Ledger"
       subtitle="Every charge, payment, fee and credit"
       tools={
         <button
@@ -86,14 +87,12 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
           onClick={() => onOpenGenerateNotice()}
           className={buttonClass('secondary')}
         >
-          <FileText className="size-5" aria-hidden="true" />
-          Generate PDF Notice
+          Write notice
         </button>
       }
       action={
         <button type="button" onClick={() => onOpenLogPayment()} className={buttonClass('primary')}>
-          <CreditCard className="size-5" aria-hidden="true" />
-          Log Payment
+          Log payment
         </button>
       }
     >
@@ -101,10 +100,10 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="mb-8 rounded-control border border-hairline bg-surface p-4"
+          className="mb-8 rounded-control bg-surface p-4 md:p-6"
         >
           <p className="text-copy font-semibold text-heading">
-            Last Run: {day(lastEngineReport.runDate)}
+            Last run: {day(lastEngineReport.runDate)}
           </p>
           <p className="money mt-1 text-label text-body">
             {lastEngineReport.chargesCreated} charges, {lastEngineReport.remindersQueued} reminders,{' '}
@@ -128,20 +127,14 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
                 </Pick>
               ))}
             </PickRow>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-subtext"
-                aria-hidden="true"
-              />
               <input
                 type="search"
                 aria-label="Search ledger entries"
                 placeholder="Search tenant, method, notes"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className={`${inputClass()} pl-10`}
+                className={inputClass()}
               />
-            </div>
           </div>
 
           {filteredLedger.length === 0 ? (
@@ -159,31 +152,24 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
                     return (
                       <li
                         key={entry.entry_id}
-                        className="flex items-start justify-between gap-4 border-b border-hairline py-3"
+                        className="flex items-start gap-4 border-b border-hairline py-3"
                       >
-                        <div className="min-w-0">
+                        {meta && <Door number={meta.unitNumber} owes={meta.owes} />}
+                        <div className="min-w-0 flex-1">
                           <p className="text-label font-semibold text-heading">
                             {meta?.tenantName ?? entry.lease_id}
-                            {meta && (
-                              <span className="font-normal text-body">, Unit {meta.unitNumber}</span>
-                            )}
                           </p>
                           <p className="text-meta text-body">
-                            {entry.type}, {entry.payment_method}
+                            {entry.type}
+                            {entry.payment_method !== 'System' && `, ${entry.payment_method}`}
                           </p>
                           <p className="text-meta text-subtext">{entry.notes}</p>
                         </div>
                         <div className="shrink-0 text-right">
                           <p
-                            className={`money text-label font-semibold ${
-                              isCredit
-                                ? 'text-success'
-                                : entry.type === 'Late Fee'
-                                  ? 'text-danger'
-                                  : 'text-heading'
-                            }`}
+                            className="money text-copy font-semibold text-heading"
                           >
-                            {isCredit ? '−' : '+'}
+                            {isCredit ? '−' : ''}
                             {money(entry.amount)}
                           </p>
                           <p className="money text-meta text-subtext">{day(entry.date)}</p>
@@ -199,7 +185,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
 
         <aside aria-label="Rent engine and notices" className="min-w-0 space-y-10">
           <section>
-            <h2 className="text-section">Daily Automated Rent Engine</h2>
+            <h2 className="text-section">Run rent</h2>
             <p className="mt-2 text-label text-subtext">
               Posts rent on the 1st, queues reminders on the 28th, and applies late fees after the
               5-day grace period. It runs daily at 8:00 AM once your Apps Script is set up.
@@ -219,9 +205,9 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
 
             <div role="group" aria-label="Quick dates" className="mt-2 flex flex-wrap gap-2">
               {[
-                ['2026-12-28', 'Dec 28 (Reminders)'],
-                ['2027-01-01', 'Jan 1 (Post Rent)'],
-                ['2027-01-06', 'Jan 6 (Late Fees)'],
+                ['2026-12-28', 'Dec 28, reminders'],
+                ['2027-01-01', 'Jan 1, rent'],
+                ['2027-01-06', 'Jan 6, late fees'],
               ].map(([iso, label]) => (
                 <Pick key={iso} active={engineDate === iso} onClick={() => setEngineDate(iso)}>
                   {label}
@@ -234,20 +220,19 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
               onClick={() => onRunRentEngine(engineDate)}
               className={buttonClass('secondary', 'mt-4 w-full')}
             >
-              <Play className="size-5" aria-hidden="true" />
               Run for this date
             </button>
           </section>
 
           <section>
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-section">Notices Log ({db.notices_log.length})</h2>
+              <h2 className="text-section">Notices ({db.notices_log.length})</h2>
               <button
                 type="button"
                 onClick={() => onOpenGenerateNotice()}
                 className={buttonClass('ghost', '-mr-4')}
               >
-                New Notice
+                New notice
               </button>
             </div>
             <ul className="mt-1 border-t border-hairline">

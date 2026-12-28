@@ -1,5 +1,4 @@
 import React, {useState} from 'react';
-import {Check, Copy, ShieldAlert, ShieldCheck} from 'lucide-react';
 import {Lease, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {SwipeToConfirm} from '../SwipeToConfirm';
@@ -71,17 +70,15 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
         <div className="space-y-8 pt-4">
           <div>
             <p className="text-label text-subtext">
-              {lease ? 'Live Ledger Balance' : 'Market Monthly Rent'}
+              {lease ? 'Balance' : 'Monthly rent'}
             </p>
             <p className="money display-tight text-display font-semibold text-heading">
               {money(lease ? balance : unit.monthly_rent)}
             </p>
             <p
-              className={`text-label font-medium ${
-                !lease ? 'text-subtext' : balance > 0 ? 'text-danger' : 'text-success'
-              }`}
+              className="text-label font-semibold text-heading"
             >
-              {!lease ? 'Ready to lease' : balance > 0 ? 'Past due' : 'Paid in full'}
+              {!lease ? 'Ready to lease' : balance > 0 ? 'Owes rent' : 'Paid up'}
             </p>
 
             {lease && (
@@ -92,14 +89,14 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     onClick={() => onOpenLogPayment(lease.lease_id)}
                     className={buttonClass()}
                   >
-                    Log Payment
+                    Log payment
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenGenerateNotice(lease.lease_id)}
                     className={buttonClass('secondary')}
                   >
-                    PDF Notice
+                    Write notice
                   </button>
                 </div>
                 <dl className="mt-4 divide-y divide-hairline border-y border-hairline">
@@ -115,7 +112,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
           {lease && (
             <>
               <section>
-                <h3 className="text-copy">Recent Ledger Activity</h3>
+                <h3 className="text-copy">Recent payments and charges</h3>
                 <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
                   {unitLedger.slice(0, 6).map((row) => {
                     const isCredit = row.type === 'Payment' || row.type === 'Credit';
@@ -123,16 +120,15 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                       <li key={row.entry_id} className="flex items-baseline justify-between gap-4 py-3">
                         <div className="min-w-0">
                           <p className="text-label font-medium text-heading">
-                            {row.type}, {row.payment_method}
+                            {row.type}
+                            {row.payment_method !== 'System' && `, ${row.payment_method}`}
                           </p>
                           <p className="text-meta text-subtext">
                             {day(row.date)}. {row.notes}
                           </p>
                         </div>
                         <span
-                          className={`money shrink-0 text-label font-semibold ${
-                            isCredit ? 'text-success' : 'text-heading'
-                          }`}
+                          className="money shrink-0 text-label font-semibold text-heading"
                         >
                           {isCredit ? '−' : ''}
                           {money(row.amount)}
@@ -144,7 +140,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
               </section>
 
               <section>
-                <h3 className="text-copy">Tenant Portal Link</h3>
+                <h3 className="text-copy">Tenant link</h3>
                 <p className="mt-1 text-label text-subtext">
                   Anyone with this link can open the portal. No password is needed.
                 </p>
@@ -162,11 +158,6 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     aria-label="Copy tenant portal link"
                     className={buttonClass('secondary')}
                   >
-                    {copiedLink ? (
-                      <Check className="size-5 text-success" aria-hidden="true" />
-                    ) : (
-                      <Copy className="size-5" aria-hidden="true" />
-                    )}
                     {copiedLink ? 'Copied' : 'Copy'}
                   </button>
                   <button
@@ -177,24 +168,19 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     }}
                     className={buttonClass('secondary')}
                   >
-                    Open Portal
+                    Open tenant view
                   </button>
                 </div>
               </section>
 
               <section>
-                <h3 className="flex items-center gap-2 text-copy">
-                  {lease.block_online_payments ? (
-                    <ShieldAlert className="size-5 text-danger" aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck className="size-5 text-success" aria-hidden="true" />
-                  )}
-                  Online Payments Kill Switch
+                <h3 className="text-copy">
+                  Online payments
                 </h3>
                 <p className="mt-1 mb-4 text-label text-subtext">
                   {lease.block_online_payments
                     ? 'Online payments are blocked for this tenant. This protects Pay or Quit and eviction proceedings from accidental partial payments.'
-                    : 'Online payments are active. Enable the kill switch during formal eviction or Pay or Quit proceedings to block partial payments.'}
+                    : 'Online payments are active. Block them during a formal eviction or Pay or Quit, so a partial payment cannot be made.'}
                 </p>
                 {lease.block_online_payments ? (
                   <button
@@ -202,7 +188,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     onClick={() => onToggleBlockPayments(lease.lease_id, false)}
                     className={buttonClass('secondary', 'w-full')}
                   >
-                    Restore Online Payments
+                    Allow online payments
                   </button>
                 ) : (
                   <SwipeToConfirm
@@ -217,7 +203,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
           )}
 
           <section>
-            <h3 className="text-copy">Property & AI Triage Context</h3>
+            <h3 className="text-copy">About this unit</h3>
             <dl className="mt-2 space-y-4 text-label">
               <div>
                 <dt className="font-medium text-heading">Shutoff Valve Location</dt>

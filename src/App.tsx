@@ -5,18 +5,6 @@
 
 import React, {useEffect, useMemo, useState} from 'react';
 import {
-  Building2,
-  ClipboardList,
-  Database,
-  Home,
-  KeyRound,
-  MessageSquare,
-  Moon,
-  ReceiptText,
-  Sun,
-  Wrench,
-} from 'lucide-react';
-import {
   ChatMessage,
   MaintenanceTicket,
   MoveInspection,
@@ -38,7 +26,7 @@ import {
   PortalMode,
   TenantTab,
 } from './lib/pwaNavigation';
-import {inputClass, labelClass} from './components/ui/controls';
+import {inputClass} from './components/ui/controls';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {PWAUpdatePrompt} from './components/PWAUpdatePrompt';
 import {OfflineIndicator} from './components/OfflineIndicator';
@@ -154,7 +142,7 @@ export default function App() {
     }
 
     // Keep desktop PWA titlebar & smartphone status bar synced with active theme
-    const themeColor = '#141414'; // the top bar is ink in both appearances
+    const themeColor = '#141312'; // the top bar is ink in both appearances
     let dynamicMeta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (!dynamicMeta) {
       dynamicMeta = document.createElement('meta');
@@ -413,86 +401,54 @@ export default function App() {
     window.history.replaceState({}, '', url.toString());
   };
 
-  const ownerNavItems: {key: OwnerTab; label: string; icon: typeof Building2; badge?: number}[] = [
-    {key: 'overview', label: 'Units', icon: Building2},
-    {key: 'ledger', label: 'Ledger', icon: ReceiptText},
+  const ownerNavItems: {key: OwnerTab; label: string; badge?: number}[] = [
+    {key: 'overview', label: 'Units'},
+    {key: 'ledger', label: 'Ledger'},
     {
       key: 'maintenance',
-      label: 'Tickets',
-      icon: Wrench,
+      label: 'Repairs',
       badge: kpis.openTicketsCount > 0 ? kpis.openTicketsCount : undefined,
     },
-    {key: 'sheets', label: 'Sheets', icon: Database},
+    {key: 'sheets', label: 'Records'},
   ];
 
-  const tenantNavItems: {key: TenantTab; label: string; icon: typeof Home}[] = [
-    {key: 'home', label: 'My Home', icon: Home},
-    {key: 'chat', label: 'AI Repair', icon: MessageSquare},
-    {key: 'forms', label: 'Forms', icon: ClipboardList},
+  const tenantNavItems: {key: TenantTab; label: string}[] = [
+    {key: 'home', label: 'Home'},
+    {key: 'chat', label: 'Ask'},
+    {key: 'forms', label: 'Forms'},
   ];
 
-  const viewButton = (active: boolean) =>
-    `min-h-11 rounded-control px-3 text-label font-medium whitespace-nowrap ${
-      active ? 'bg-ink-raised text-on-ink' : 'text-on-ink-muted hover:text-on-ink'
-    }`;
   const sideLink = (active: boolean) =>
-    `flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-label font-medium ${
-      active ? 'bg-brand-soft text-heading' : 'text-body hover:bg-neutral'
+    `flex min-h-12 w-full items-center justify-between px-6 text-left font-big text-section font-semibold ${
+      active ? 'bg-brand text-on-brand' : 'text-on-ink-muted hover:bg-ink-raised hover:text-on-ink'
     }`;
   const tabLink = (active: boolean) =>
-    `flex min-h-14 flex-col items-center justify-center text-meta font-medium -outline-offset-4 ${
-      active ? 'text-accent' : 'text-subtext'
+    `min-h-14 border-t-4 text-label -outline-offset-4 ${
+      active ? 'border-brand font-semibold text-on-ink' : 'border-ink text-on-ink-muted'
     }`;
+  const quietLink = 'min-h-11 w-full text-left text-label text-on-ink-muted hover:text-on-ink';
   const tenantOptions = db.leases.map((l) => {
     const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
     return (
       <option key={l.lease_id} value={l.tenant_token}>
-        Unit {u?.unit_number}, {l.tenant_name}
+        {u?.unit_number} {l.tenant_name}
       </option>
     );
   });
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-body">
-      <header className="on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink">
-        <div className="flex h-14 items-center justify-between gap-2 px-4 lg:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <KeyRound className="size-6 shrink-0 text-brand" aria-hidden="true" />
-            <span className="truncate text-copy font-semibold">Keystone PM</span>
-          </div>
-
-          <div role="group" aria-label="View" className="hidden items-center gap-1 lg:flex">
-            <button
-              type="button"
-              aria-pressed={portalMode === 'owner'}
-              onClick={handleSwitchToOwner}
-              className={viewButton(portalMode === 'owner')}
-            >
-              Owner View
-            </button>
-            <button
-              type="button"
-              aria-pressed={portalMode === 'tenant'}
-              onClick={() => handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')}
-              className={viewButton(portalMode === 'tenant')}
-            >
-              Tenant Portal
-            </button>
-          </div>
-
-          <div className="flex shrink-0 items-center lg:hidden">
-            <PWAInstallButton iconOnly />
+      <header className="on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
+        <div className="flex h-14 items-center justify-between gap-3 px-4">
+          <span className="truncate font-big text-section font-semibold">Keystone PM</span>
+          <div className="flex shrink-0 items-center gap-4">
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="grid size-11 place-items-center rounded-control text-on-ink-muted"
+              className="min-h-11 text-label text-on-ink-muted"
             >
-              {darkMode ? (
-                <Sun className="size-5" aria-hidden="true" />
-              ) : (
-                <Moon className="size-5" aria-hidden="true" />
-              )}
+              {darkMode ? 'Light' : 'Dark'}
             </button>
             <button
               type="button"
@@ -501,95 +457,101 @@ export default function App() {
                   ? handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')
                   : handleSwitchToOwner()
               }
-              className="-mr-2 min-h-11 rounded-control px-2 text-label font-medium whitespace-nowrap text-brand"
+              className="min-h-11 text-label font-semibold whitespace-nowrap underline underline-offset-4"
             >
-              {portalMode === 'owner' ? 'Tenant View' : 'Owner View'}
+              {portalMode === 'owner' ? 'Tenant view' : 'Owner view'}
             </button>
           </div>
         </div>
       </header>
 
-      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-hairline bg-surface px-3 pt-20 pb-4 lg:flex">
+      <aside className="on-ink no-print fixed inset-y-0 left-0 z-20 hidden w-56 flex-col overflow-y-auto bg-ink py-6 text-on-ink md:flex">
+        <p className="px-6 font-big text-title font-semibold">Keystone PM</p>
+
         {portalMode === 'tenant' && (
-          <div className="mb-4">
-            <label htmlFor="desktop-tenant-switcher" className={labelClass}>
+          <div className="mt-6 px-6">
+            <label htmlFor="desktop-tenant-switcher" className="mb-1 block text-label text-on-ink-muted">
               Viewing as
             </label>
             <select
               id="desktop-tenant-switcher"
               value={activeTenantLease?.tenant_token ?? ''}
               onChange={(e) => handleOpenTenantPortal(e.target.value)}
-              className={inputClass()}
+              className="min-h-12 w-full rounded-control border border-on-ink-muted bg-ink-raised px-2 text-label text-on-ink"
             >
               {tenantOptions}
             </select>
           </div>
         )}
 
-        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
-          {portalMode === 'owner'
-            ? ownerNavItems.map(({key, label, icon: Icon, badge}) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-current={ownerTab === key ? 'page' : undefined}
-                  onClick={() => setOwnerTab(key)}
-                  className={sideLink(ownerTab === key)}
-                >
-                  <Icon
-                    className={`size-5 shrink-0 ${ownerTab === key ? 'text-accent' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{label}</span>
-                  {badge !== undefined && (
-                    <span className="money ml-auto">
-                      {badge}
-                      <span className="sr-only"> open</span>
-                    </span>
-                  )}
-                </button>
+        <nav aria-label="Primary navigation" className="mt-8 flex-1">
+          <ul>
+            {portalMode === 'owner'
+              ? ownerNavItems.map(({key, label, badge}) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    aria-current={ownerTab === key ? 'page' : undefined}
+                    onClick={() => setOwnerTab(key)}
+                    className={sideLink(ownerTab === key)}
+                  >
+                    {label}
+                    {badge !== undefined && (
+                      <span className="money">
+                        {badge}
+                        <span className="sr-only"> open</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
               ))
-            : tenantNavItems.map(({key, label, icon: Icon}) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-current={tenantTab === key ? 'page' : undefined}
-                  onClick={() => setTenantTab(key)}
-                  className={sideLink(tenantTab === key)}
-                >
-                  <Icon
-                    className={`size-5 shrink-0 ${tenantTab === key ? 'text-accent' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{label}</span>
-                </button>
+              : tenantNavItems.map(({key, label}) => (
+                <li key={key}>
+                  <button
+                    type="button"
+                    aria-current={tenantTab === key ? 'page' : undefined}
+                    onClick={() => setTenantTab(key)}
+                    className={sideLink(tenantTab === key)}
+                  >
+                    {label}
+                  </button>
+                </li>
               ))}
+          </ul>
         </nav>
 
-        <div className="space-y-1 border-t border-hairline pt-3">
-          <PWAInstallButton fullWidth />
-          <button type="button" onClick={() => setDarkMode((d) => !d)} className={sideLink(false)}>
-            {darkMode ? (
-              <Sun className="size-5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Moon className="size-5 shrink-0" aria-hidden="true" />
-            )}
-            <span>{darkMode ? 'Light Appearance' : 'Dark Appearance'}</span>
+        <div className="mt-8 px-6">
+          {portalMode === 'owner' ? (
+            <button
+              type="button"
+              onClick={() => handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')}
+              className={quietLink}
+            >
+              Tenant view
+            </button>
+          ) : (
+            <button type="button" onClick={handleSwitchToOwner} className={quietLink}>
+              Owner view
+            </button>
+          )}
+          <button type="button" onClick={() => setDarkMode((d) => !d)} className={quietLink}>
+            {darkMode ? 'Light appearance' : 'Dark appearance'}
           </button>
+          <PWAInstallButton fullWidth />
         </div>
       </aside>
 
       <main
-        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) lg:pb-0 lg:pl-56 ${
+        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-56 ${
           hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
         }`}
       >
         <div
           key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
-          className="mx-auto flex w-full max-w-6xl flex-1 animate-view-enter flex-col px-4 pt-6 lg:px-8 lg:pt-8 lg:pb-12"
+          className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col px-4 pt-6 md:px-8 md:pt-8 md:pb-12"
         >
           {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
-            <div className="mb-6 flex items-center justify-between gap-4 lg:hidden">
+            <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
               <span className="shrink-0 text-label text-subtext">Viewing as</span>
               <select
                 aria-label="Switch demo tenant portal"
@@ -744,10 +706,10 @@ export default function App() {
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 flex h-(--nav-h) items-start border-t border-hairline bg-surface *:flex-1 lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-30 on-ink flex h-(--nav-h) items-start bg-ink *:flex-1 md:hidden"
       >
         {portalMode === 'owner'
-          ? ownerNavItems.map(({key, label, icon: Icon, badge}) => (
+          ? ownerNavItems.map(({key, label, badge}) => (
               <button
                 key={key}
                 type="button"
@@ -755,12 +717,11 @@ export default function App() {
                 onClick={() => setOwnerTab(key)}
                 className={tabLink(ownerTab === key)}
               >
-                <Icon className="size-6" strokeWidth={ownerTab === key ? 2.4 : 1.8} aria-hidden="true" />
                 <span>{label}</span>
                 {badge !== undefined && <span className="sr-only">({badge} open)</span>}
               </button>
             ))
-          : tenantNavItems.map(({key, label, icon: Icon}) => (
+          : tenantNavItems.map(({key, label}) => (
               <button
                 key={key}
                 type="button"
@@ -768,7 +729,6 @@ export default function App() {
                 onClick={() => setTenantTab(key)}
                 className={tabLink(tenantTab === key)}
               >
-                <Icon className="size-6" strokeWidth={tenantTab === key ? 2.4 : 1.8} aria-hidden="true" />
                 <span>{label}</span>
               </button>
             ))}
@@ -822,7 +782,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed right-4 bottom-36 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm lg:right-auto lg:bottom-6 lg:left-60"
+          className="no-print fixed right-4 bottom-36 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm md:right-auto md:bottom-6 md:left-60"
         >
           {toast}
         </div>

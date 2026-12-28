@@ -1,10 +1,13 @@
 import React from 'react';
 
 const LOOKS = {
-  primary: 'bg-brand text-on-brand hover:bg-brand-pressed',
-  secondary: 'border border-control bg-surface text-heading hover:bg-neutral',
+  primary: 'bg-primary text-on-primary hover:bg-primary-pressed',
+  secondary: 'bg-neutral text-heading hover:bg-hairline',
   danger: 'border border-danger bg-danger-soft text-danger',
-  ghost: 'text-accent hover:bg-brand-soft',
+  ghost: 'text-heading underline underline-offset-4 hover:bg-neutral',
+  // On the black panel only.
+  brand: 'bg-brand text-on-brand hover:bg-brand-pressed',
+  dark: 'bg-ink-raised text-on-ink hover:bg-ink',
 };
 
 export const buttonClass = (look: keyof typeof LOOKS = 'primary', extra = '') =>
@@ -17,12 +20,11 @@ export const inputClass = (invalid = false) =>
 
 export const labelClass = 'mb-1 block text-label font-medium text-heading';
 
+// Plain blocks. Black is waiting on you; red is an emergency.
 const TONES = {
-  neutral: 'bg-neutral text-body',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-  info: 'bg-info-soft text-info',
+  neutral: 'bg-neutral text-heading',
+  waiting: 'bg-primary text-on-primary',
+  danger: 'bg-danger text-surface',
 };
 
 export const Badge: React.FC<{tone: keyof typeof TONES; children: React.ReactNode}> = ({
@@ -30,7 +32,7 @@ export const Badge: React.FC<{tone: keyof typeof TONES; children: React.ReactNod
   children,
 }) => (
   <span
-    className={`inline-flex items-center gap-1 rounded-control px-2 py-1 text-meta font-medium whitespace-nowrap ${TONES[tone]}`}
+    className={`inline-flex items-center gap-1 rounded-control px-2 py-1 text-meta font-semibold whitespace-nowrap ${TONES[tone]}`}
   >
     {children}
   </span>
@@ -44,10 +46,10 @@ export const Pick: React.FC<
     type="button"
     aria-pressed={active}
     {...rest}
-    className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control border px-3 text-label font-medium whitespace-nowrap ${
+    className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control px-4 text-label font-medium whitespace-nowrap ${
       active
-        ? 'border-accent bg-brand-soft text-heading'
-        : 'border-control bg-surface text-body hover:bg-neutral'
+        ? 'bg-primary text-on-primary'
+        : 'bg-neutral text-heading hover:bg-hairline'
     } ${className}`}
   />
 );
@@ -74,32 +76,47 @@ export const Line: React.FC<{label: React.ReactNode; children: React.ReactNode}>
   </div>
 );
 
+/** The unit's number, like the one on its door. Orange means rent is owed. */
+export const Door: React.FC<{number: string; owes?: boolean; onCard?: boolean}> = ({
+  number,
+  owes = false,
+  onCard = false,
+}) => (
+  <span
+    className={`door grid h-14 min-w-16 shrink-0 place-items-center rounded-control px-2 text-title ${
+      owes ? 'bg-brand text-on-brand' : onCard ? 'bg-neutral text-heading' : 'bg-surface text-heading'
+    }`}
+  >
+    <span className="sr-only">Unit </span>
+    {number}
+    {owes && <span className="sr-only">, rent owed</span>}
+  </span>
+);
+
 interface PageProps {
   title: string;
   subtitle?: React.ReactNode;
   /** Secondary actions beside the title. */
   tools?: React.ReactNode;
-  /** The main action: in thumb reach on a phone, top right on a desktop. */
+  /** The main action. */
   action?: React.ReactNode;
   children: React.ReactNode;
 }
 
 export const Page: React.FC<PageProps> = ({title, subtitle, tools, action, children}) => (
-  <div className="relative flex flex-1 flex-col">
-    <header
-      className={`mb-6 flex flex-wrap items-start justify-between gap-4 lg:mb-8 ${action ? 'lg:pr-44' : ''}`}
-    >
+  <div className="flex flex-1 flex-col">
+    <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        <h1 className="display-tight text-display">{title}</h1>
-        {subtitle && <p className="mt-1 text-label text-subtext">{subtitle}</p>}
+        <h1 className="text-display">{title}</h1>
+        {subtitle && <p className="mt-2 text-copy text-subtext">{subtitle}</p>}
       </div>
-      {tools && <div className="flex flex-wrap gap-2">{tools}</div>}
+      {(tools || action) && (
+        <div className="flex flex-wrap gap-2">
+          {tools}
+          {action}
+        </div>
+      )}
     </header>
     {children}
-    {action && (
-      <div className="no-print sticky bottom-(--nav-h) z-20 -mx-4 mt-auto border-t border-hairline bg-canvas px-4 py-2 *:w-full lg:absolute lg:top-0 lg:right-0 lg:bottom-auto lg:m-0 lg:w-40 lg:border-0 lg:p-0">
-        {action}
-      </div>
-    )}
   </div>
 );

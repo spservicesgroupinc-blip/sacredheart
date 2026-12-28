@@ -1,5 +1,4 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AlertTriangle, Camera, Loader2, Send, Wrench, X} from 'lucide-react';
 import {
   AITriageResult,
   ChatMessage,
@@ -181,8 +180,8 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
 
   return (
     <Page
-      title="AI Maintenance & Lease Assistant"
-      subtitle={`Lease questions and photo repair help for Unit ${unit.unit_number}`}
+      title="Ask or report a repair"
+      subtitle={`Unit ${unit.unit_number}. Answers come from an AI assistant, so check anything important.`}
     >
       <div className="max-w-3xl space-y-4 pb-8">
         {messages.length === 0 && (
@@ -199,7 +198,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
             </div>
 
             <div>
-              <p className="mb-1 text-label font-medium text-heading">Quick demo questions</p>
+              <p className="mb-1 text-label font-medium text-heading">Try one of these</p>
               <PickRow label="Quick demo questions">
                 {QUICK_PROMPTS.map((q) => (
                   <button
@@ -207,7 +206,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                     type="button"
                     disabled={loading}
                     onClick={() => sendMessage(q)}
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-control bg-surface px-3 text-label font-medium whitespace-nowrap text-body hover:bg-neutral"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface px-4 text-label font-medium whitespace-nowrap text-heading hover:bg-neutral"
                   >
                     {q}
                   </button>
@@ -232,7 +231,6 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                   className="w-full rounded-control border border-danger bg-danger-soft p-4 text-danger sm:max-w-[80%]"
                 >
                   <p className="flex items-center gap-2 text-label font-semibold">
-                    <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
                     Shut it off first
                   </p>
                   <p className="mt-1 text-copy">
@@ -248,7 +246,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                 className={`max-w-[88%] min-w-0 rounded-control px-4 py-3 text-copy break-words sm:max-w-[80%] ${
                   isTenant
                     ? 'bg-neutral text-heading'
-                    : 'border border-hairline bg-surface text-body'
+                    : 'bg-surface text-body'
                 }`}
               >
                 <p className="sr-only">{isTenant ? 'You said' : 'Assistant said'}</p>
@@ -267,7 +265,6 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
               {msg.createdTicketId && (
                 <div className="w-full border-y border-hairline py-3 sm:max-w-[80%]">
                   <p className="flex items-center gap-2 text-label font-semibold text-heading">
-                    <Wrench className="size-5 shrink-0 text-accent" aria-hidden="true" />
                     Work order logged: {msg.createdTicketId}
                   </p>
                   <dl className="mt-1 divide-y divide-hairline">
@@ -285,7 +282,6 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
 
         {loading && (
           <div role="status" className="flex items-center gap-2 text-label text-subtext">
-            <Loader2 className="size-5 animate-spin text-accent" aria-hidden="true" />
             <span>Checking your lease and unit details…</span>
           </div>
         )}
@@ -303,7 +299,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
           e.preventDefault();
           sendMessage();
         }}
-        className="sticky bottom-(--nav-h) z-20 -mx-4 mt-auto border-t border-hairline bg-canvas px-4 py-2 lg:bottom-0 lg:mx-0 lg:px-0 lg:py-4"
+        className="sticky bottom-(--nav-h) z-20 -mx-4 mt-auto border-t border-hairline bg-canvas px-4 py-2 md:bottom-0 md:mx-0 md:px-0 md:py-4"
       >
         <div className="max-w-3xl space-y-2">
           {photo && (
@@ -319,9 +315,9 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                 type="button"
                 onClick={() => setPhoto(null)}
                 aria-label="Remove attached photo"
-                className="grid size-12 shrink-0 place-items-center rounded-control text-subtext hover:bg-neutral"
+                className="min-h-12 shrink-0 rounded-control px-3 text-label font-semibold text-heading underline underline-offset-4"
               >
-                <X className="size-5" aria-hidden="true" />
+                Remove
               </button>
             </div>
           )}
@@ -341,9 +337,9 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label="Attach or capture maintenance photo"
-              className={buttonClass('secondary', 'w-12 shrink-0 px-0!')}
+              className={buttonClass('secondary', 'shrink-0')}
             >
-              <Camera className="size-5" aria-hidden="true" />
+              Photo
             </button>
 
             <input
@@ -363,8 +359,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
               aria-label="Send message"
               className={buttonClass('primary', 'shrink-0')}
             >
-              <Send className="size-5" aria-hidden="true" />
-              <span className="hidden sm:inline">Send</span>
+              Send
             </button>
           </div>
         </div>

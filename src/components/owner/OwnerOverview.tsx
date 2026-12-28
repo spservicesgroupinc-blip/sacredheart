@@ -1,17 +1,12 @@
-import React, {useMemo, useRef, useState} from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  FileText,
-  Play,
-  Search,
-  ShieldAlert,
-} from 'lucide-react';
-import {Lease, PMDatabase, PortfolioKPIs, PropertyUnit} from '../../types/pm';
-import {calculateLeaseBalance} from '../../lib/pmEngine';
-import {Badge, buttonClass, inputClass, Page, Pick, PickRow} from '../ui/controls';
-import {dollars, money} from '../ui/format';
+import React, {useMemo, useState} from 'react';
+import {Lease, PMDatabase, PortfolioKPIs, PropertyUnit, RentLedgerEntry} from '../../types/pm';
+import {calculateLeaseBalance, calculateMonthCollected} from '../../lib/pmEngine';
+import {buttonClass, inputClass, Page, Pick, PickRow} from '../ui/controls';
+import {countWord, day, dollars, month} from '../ui/format';
+
+// The app's totals are fixed to this month too (see calculatePortfolioKPIs in App).
+const THIS_MONTH = '2026-12';
+const LAST_MONTH = '2026-11';
 
 interface OwnerOverviewProps {
   db: PMDatabase;
@@ -36,7 +31,6 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
 }) => {
   const [filter, setFilter] = useState<UnitFilter>('all');
   const [search, setSearch] = useState('');
-  const kpiTrackRef = useRef<HTMLDivElement>(null);
 
   const leaseByUnit = useMemo(() => {
     const map = new Map<string, Lease>();
@@ -78,63 +72,43 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
     });
   }, [enrichedUnits, filter, search]);
 
-  const scrollKpis = (dir: -1 | 1) => {
-    kpiTrackRef.current?.scrollBy({left: dir * 240, behavior: 'smooth'});
-  };
+  const owing = enrichedUnits.filter((r) => r.lease && r.balance > 0);
+  // undefined: nobody has picked yet, so the first unit that owes is open. null: closed.
+  const [pickedId, setPickedId] = useState<string | null | undefined>(undefined);
+  const openId = pickedId === undefined ? owing[0]?.unit.unit_id : pickedId;
 
-  const kpiCards = [
-    {
-      label: 'Outstanding Balance',
-      value: `$${kpis.totalOutstanding.toLocaleString()}`,
-      detail:
-        kpis.delinquentUnitsCount > 0
-          ? `${kpis.delinquentUnitsCount} units past due`
-          : 'All balances settled',
-      tone:
-        kpis.totalOutstanding > 0
-          ? 'text-danger'
-          : 'text-success',
-    },
-    {
-      label: 'Collected (Dec)',
-      value: `$${kpis.rentCollectedThisMonth.toLocaleString()}`,
-      detail: `of $${kpis.monthlyRentRoll.toLocaleString()} billed`,
-      tone: 'text-heading',
-    },
-    {
-      label: 'Occupancy Rate',
-      value: `${kpis.occupancyRate}%`,
-      detail: `${kpis.occupiedUnits} of ${kpis.totalUnits} units leased`,
-      tone: 'text-heading',
-    },
-    {
-      label: 'Open Maintenance',
-      value: String(kpis.openTicketsCount),
-      detail:
-        kpis.emergencyTicketsCount > 0
-          ? `${kpis.emergencyTicketsCount} marked emergency`
-          : 'No emergencies active',
-      tone:
-        kpis.emergencyTicketsCount > 0
-          ? 'text-danger'
-          : 'text-heading',
-    },
-  ];
+  const properties = [...new Set(db.properties_units.map((u) => u.property_name))]
+    .map((name) => ({
+      name,
+      total: db.properties_units.filter((u) => u.property_name === name).length,
+      address: db.properties_units.find((u) => u.property_name === name)?.address ?? '',
+      rows: filteredUnits.filter((r) => r.unit.property_name === name),
+    }))
+    .filter((property) => property.rows.length > 0);
 
-  const groups = (
-    filter === 'all'
-      ? [
-          {heading: 'Past due', rows: filteredUnits.filter((r) => r.lease && r.balance > 0)},
-          {heading: 'Paid', rows: filteredUnits.filter((r) => r.lease && r.balance <= 0)},
-          {heading: 'Vacant', rows: filteredUnits.filter((r) => !r.lease)},
-        ]
-      : [{heading: '', rows: filteredUnits}]
-  ).filter((group) => group.rows.length > 0);
+  const billed = (yearMonth: string) =>
+    db.rent_ledger
+      .filter((e) => e.type === 'Charge' && e.date.startsWith(yearMonth))
+      .reduce((sum, e) => sum + e.amount, 0);
+  const months = [LAST_MONTH, THIS_MONTH].map((ym) => ({
+    key: ym,
+    label: month(`${ym}-01`).split(' ')[0],
+    received: calculateMonthCollected(db.rent_ledger, ym),
+    billed: billed(ym),
+  }));
+
+  const openTickets = db.maintenance_tickets.filter((t) => t.status !== 'Resolved');
 
   return (
     <Page
-      title="Rent Roll & Unit Operations"
-      subtitle="December 2026"
+      title={
+        owing.length === 0
+          ? 'Everyone has paid'
+          : `${countWord(owing.length)} ${owing.length === 1 ? 'unit owes' : 'units owe'} ${dollars(kpis.totalOutstanding)}`
+      }
+      subtitle={`December 2026. ${kpis.occupiedUnits} of ${kpis.totalUnits} units leased.${
+        owing.length > 0 ? ' Orange means rent is owed.' : ''
+      }`}
       tools={
         <>
           <button
@@ -142,209 +116,285 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
             onClick={() => onOpenGenerateNotice()}
             className={buttonClass('secondary')}
           >
-            <FileText className="size-5" aria-hidden="true" />
-            PDF Notice
+            Write notice
           </button>
           <button type="button" onClick={onQuickRunEngine} className={buttonClass('secondary')}>
-            <Play className="size-5" aria-hidden="true" />
-            Run Rent Engine
+            Run rent
           </button>
         </>
       }
       action={
         <button type="button" onClick={() => onOpenLogPayment()} className={buttonClass('primary')}>
-          <CreditCard className="size-5" aria-hidden="true" />
-          Log Payment
+          Log payment
         </button>
       }
     >
-      {/* Figures: a swipeable track with an edge peek on phones, one ruled strip on a desktop */}
-      <section aria-label="Portfolio key metrics" className="mb-8">
-        <div className="mb-1 flex items-center justify-between lg:hidden">
-          <span className="text-label font-medium text-heading">Portfolio Summary</span>
-          <div className="-mr-2 flex">
-            <button
-              type="button"
-              onClick={() => scrollKpis(-1)}
-              aria-label="Scroll metrics left"
-              className="grid size-11 place-items-center rounded-control text-body hover:bg-neutral"
-            >
-              <ChevronLeft className="size-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollKpis(1)}
-              aria-label="Scroll metrics right"
-              className="grid size-11 place-items-center rounded-control text-body hover:bg-neutral"
-            >
-              <ChevronRight className="size-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div
-          ref={kpiTrackRef}
-          role="group"
-          aria-label="Portfolio figures"
-          tabIndex={0}
-          className="no-bar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-hairline lg:overflow-visible lg:border-y lg:border-hairline lg:px-0"
-        >
-          {kpiCards.map((card) => (
-            <div
-              key={card.label}
-              className="w-3/5 shrink-0 snap-start rounded-control border border-hairline bg-surface p-4 sm:w-2/5 lg:w-auto lg:rounded-none lg:border-y-0 lg:border-r-0 lg:bg-transparent lg:px-6 lg:first:border-l-0 lg:first:pl-0"
-            >
-              <p className="text-meta text-subtext">{card.label}</p>
-              <p className={`money display-tight mt-1 text-title font-semibold ${card.tone}`}>
-                {card.value}
-              </p>
-              <p className="mt-1 text-meta text-subtext">{card.detail}</p>
-            </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <PickRow label="Show units">
+          {(
+            [
+              ['all', `All (${db.properties_units.length})`],
+              ['past_due', `Owes (${kpis.delinquentUnitsCount})`],
+              ['paid', 'Paid'],
+              ['vacant', `Vacant (${kpis.vacantUnits})`],
+            ] as [UnitFilter, string][]
+          ).map(([key, label]) => (
+            <Pick key={key} active={filter === key} onClick={() => setFilter(key)}>
+              {label}
+            </Pick>
           ))}
+        </PickRow>
+        <input
+          type="search"
+          aria-label="Filter units or tenants"
+          placeholder="Find a unit or tenant"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={`${inputClass()} lg:max-w-72`}
+        />
+      </div>
+
+      {properties.length === 0 ? (
+        <div role="status" className="mt-8 rounded-control bg-surface p-6">
+          <p className="text-copy font-semibold text-heading">No units match your filter</p>
+          <p className="mt-1 text-label text-subtext">Clear the search or go back to all units.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('all');
+              setSearch('');
+            }}
+            className={buttonClass('secondary', 'mt-4')}
+          >
+            Show all units
+          </button>
         </div>
-      </section>
+      ) : (
+        properties.map((property) => {
+          const open = property.rows.find((r) => r.unit.unit_id === openId);
+          const dense = property.total > 8;
+          return (
+            <section key={property.name} aria-label={property.name} className="mt-8">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
+                <h2 className="text-section">{property.name}</h2>
+                <p className="text-label text-subtext">{property.address}</p>
+              </div>
 
-      <section aria-label="Units" className="pb-8">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <PickRow label="Show units">
-            {(
-              [
-                ['all', `All Units (${db.properties_units.length})`],
-                ['past_due', `Past Due (${kpis.delinquentUnitsCount})`],
-                ['paid', 'Paid'],
-                ['vacant', `Vacant (${kpis.vacantUnits})`],
-              ] as [UnitFilter, string][]
-            ).map(([key, label]) => (
-              <Pick key={key} active={filter === key} onClick={() => setFilter(key)}>
-                {label}
-              </Pick>
-            ))}
-          </PickRow>
-
-          <div className="relative w-full xl:w-72">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-subtext"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Filter units or tenants"
-              placeholder="Search unit or tenant"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className={`${inputClass()} pl-10`}
-            />
-          </div>
-        </div>
-
-        {filteredUnits.length === 0 ? (
-          <div className="mt-6 border-t border-hairline py-8">
-            <p className="text-copy font-semibold text-heading">No units match your filter</p>
-            <p className="mt-1 text-label text-subtext">
-              Try clearing your search or switching back to All Units.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setFilter('all');
-                setSearch('');
-              }}
-              className={buttonClass('secondary', 'mt-4')}
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          groups.map((group) => (
-            <div key={group.heading || filter} className="mt-6">
-              {group.heading && <h2 className="mb-2 text-section">{group.heading}</h2>}
-              <ul className="border-t border-hairline">
-                {group.rows.map(({unit, lease, balance, openTickets}, idx) => {
-                  const isPastDue = Boolean(lease && balance > 0);
+              <div
+                className="tiles"
+                style={
+                  {
+                    '--wide': dense ? 6 : Math.min(property.total, 4),
+                    '--phone': property.total === 4 ? 2 : Math.min(property.total, 3),
+                  } as React.CSSProperties
+                }
+              >
+                {property.rows.map(({unit, lease, balance, openTickets: repairs}) => {
+                  const owes = Boolean(lease && balance > 0);
+                  const isOpen = unit.unit_id === openId;
                   return (
-                    <li
+                    <button
                       key={unit.unit_id}
-                      style={{'--i': idx} as React.CSSProperties}
-                      className="animate-stagger-in flex items-center gap-4 border-b border-hairline"
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setPickedId(isOpen ? null : unit.unit_id)}
+                      className={`flex min-w-0 flex-col items-start rounded-control p-3 text-left md:p-4 ${
+                        dense ? 'min-h-32' : 'min-h-40 md:min-h-52'
+                      } ${
+                        owes
+                          ? 'bg-brand text-on-brand'
+                          : lease
+                            ? 'bg-surface text-heading'
+                            : 'border-2 border-hairline text-heading'
+                      } ${isOpen ? 'ring-4 ring-primary ring-inset' : ''}`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onSelectUnit(unit)}
-                        className="flex min-h-16 min-w-0 flex-1 items-center gap-4 rounded-control py-4 text-left -outline-offset-2 hover:bg-neutral"
+                      <span
+                        className={`door mb-auto pb-3 ${
+                          dense || unit.unit_number.length > 4 ? 'text-display' : 'door-number'
+                        }`}
                       >
-                        <span className="min-w-0 flex-1 xl:grid xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-center xl:gap-4">
-                          <span className="block min-w-0">
-                            <span className="block text-copy font-semibold text-heading">
-                              {lease ? lease.tenant_name : 'Vacant Unit'}
-                            </span>
-                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-body">
-                              Unit {unit.unit_number}
-                              {openTickets > 0 && (
-                                <Badge tone="warning">
-                                  {openTickets} open ticket{openTickets > 1 ? 's' : ''}
-                                </Badge>
-                              )}
-                              {lease?.block_online_payments && (
-                                <Badge tone="danger">
-                                  <ShieldAlert className="size-4" aria-hidden="true" />
-                                  Payments Blocked
-                                </Badge>
-                              )}
-                            </span>
-                          </span>
-                          <span className="block min-w-0 text-meta text-subtext">
-                            <span className="block">{unit.property_name}</span>
-                            <span className="money block">
-                              {dollars(unit.monthly_rent)} a month
-                            </span>
-                          </span>
+                        <span className="sr-only">Unit </span>
+                        {unit.unit_number}
+                      </span>
+                      {(repairs > 0 || lease?.block_online_payments) && (
+                        <span className="mt-4 block text-meta leading-tight">
+                          {[
+                            repairs > 0 && `${repairs} repair${repairs > 1 ? 's' : ''} open`,
+                            lease?.block_online_payments && 'Payments blocked',
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
                         </span>
-                        <span className="shrink-0 text-right xl:w-28">
-                          {lease && (
-                            <span className="money block text-copy font-semibold text-heading">
-                              {money(balance)}
-                            </span>
-                          )}
-                          <span
-                            className={`block text-meta font-medium ${
-                              isPastDue ? 'text-danger' : lease ? 'text-success' : 'text-subtext'
-                            }`}
-                          >
-                            {isPastDue ? 'Past due' : lease ? 'Paid in full' : 'Ready to lease'}
-                          </span>
-                        </span>
-                      </button>
-
-                      <div className="hidden w-56 shrink-0 justify-end gap-2 xl:flex">
-                        {lease && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => onOpenLogPayment(lease.lease_id)}
-                              aria-label={`Log payment for Unit ${unit.unit_number}`}
-                              className={buttonClass('secondary')}
-                            >
-                              Log payment
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onOpenTenantPortal(lease.tenant_token)}
-                              aria-label={`Open tenant portal for ${lease.tenant_name}`}
-                              className={buttonClass('ghost')}
-                            >
-                              Portal
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </li>
+                      )}
+                      <span className="mt-1 block max-w-full text-label leading-tight font-semibold break-words md:text-copy">
+                        {lease ? lease.tenant_name : 'No tenant'}
+                      </span>
+                      <span className="money mt-1 block text-label leading-tight font-semibold">
+                        {!lease
+                          ? 'Ready to lease'
+                          : owes
+                            ? `Owes ${dollars(balance)}`
+                            : 'Paid'}
+                      </span>
+                    </button>
                   );
                 })}
-              </ul>
-            </div>
-          ))
-        )}
-      </section>
+              </div>
+
+              {open && (
+                <UnitPanel
+                  row={open}
+                  ledger={db.rent_ledger}
+                  onFullDetails={() => onSelectUnit(open.unit)}
+                  onOpenLogPayment={onOpenLogPayment}
+                  onOpenGenerateNotice={onOpenGenerateNotice}
+                  onOpenTenantPortal={onOpenTenantPortal}
+                />
+              )}
+            </section>
+          );
+        })
+      )}
+
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-10 pb-8 lg:grid-cols-2">
+        <section>
+          <h2 className="text-section">Rent in, by month</h2>
+          <dl className="mt-4 space-y-2">
+            {months.map((m) => {
+              const share = m.billed > 0 ? Math.min(100, (m.received / m.billed) * 100) : 0;
+              return (
+                <div key={m.key}>
+                  <dt className="flex justify-between gap-4 text-label">
+                    <span className="font-semibold text-heading">{m.label}</span>
+                    <span className="money">
+                      {dollars(m.received)} of {dollars(m.billed)}
+                    </span>
+                  </dt>
+                  <dd className="mt-1 h-10 overflow-hidden rounded-control bg-brand" aria-hidden="true">
+                    <div className="h-full bg-ink" style={{width: `${share}%`}} />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          <p className="mt-3 text-label text-subtext">
+            Black is in, orange is still to come. Late fees are not counted here.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-section">
+            {openTickets.length === 0
+              ? 'No repairs open'
+              : `${countWord(openTickets.length)} ${openTickets.length === 1 ? 'repair' : 'repairs'} open`}
+          </h2>
+          <ul className="mt-3 divide-y divide-hairline border-y border-hairline">
+            {openTickets.map((t) => (
+              <li key={t.ticket_id} className="py-3">
+                <p className="text-label font-semibold text-heading">
+                  {t.urgency === 'Emergency' && 'Emergency: '}
+                  {t.issue_summary}
+                </p>
+                <p className="text-label text-subtext">
+                  Unit {db.properties_units.find((u) => u.unit_id === t.unit_id)?.unit_number},{' '}
+                  {dollars(t.estimated_cost)} estimate, {t.status.toLowerCase()}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </Page>
+  );
+};
+
+interface UnitPanelProps {
+  row: {unit: PropertyUnit; lease: Lease | null; balance: number};
+  ledger: RentLedgerEntry[];
+  onFullDetails: () => void;
+  onOpenLogPayment: (leaseId?: string) => void;
+  onOpenGenerateNotice: (leaseId?: string) => void;
+  onOpenTenantPortal: (token: string) => void;
+}
+
+/** The black strip under a building that explains the unit you tapped. */
+const UnitPanel: React.FC<UnitPanelProps> = ({
+  row: {unit, lease, balance},
+  ledger,
+  onFullDetails,
+  onOpenLogPayment,
+  onOpenGenerateNotice,
+  onOpenTenantPortal,
+}) => {
+  const entries = lease ? ledger.filter((e) => e.lease_id === lease.lease_id) : [];
+  const sum = (type: RentLedgerEntry['type']) =>
+    entries
+      .filter((e) => e.type === type && e.date.startsWith(THIS_MONTH))
+      .reduce((total, e) => total + e.amount, 0);
+  const lastPayment = entries
+    .filter((e) => e.type === 'Payment')
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lines: [string, number][] = lease
+    ? [
+        ['Monthly rent', lease.rent_amount],
+        ['Paid in December', sum('Payment')],
+        ...(sum('Late Fee') > 0 ? ([['Late fee', sum('Late Fee')]] as [string, number][]) : []),
+        ['Owes now', Math.max(0, balance)],
+      ]
+    : [['Monthly rent', unit.monthly_rent]];
+
+  return (
+    <div className="on-ink mt-1.5 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 rounded-control bg-ink p-4 text-on-ink md:p-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <p className="font-big text-title font-semibold">{lease ? lease.tenant_name : `Unit ${unit.unit_number}`}</p>
+        <p className="mt-1 text-label text-on-ink-muted">
+          {!lease
+            ? 'Empty and ready to lease.'
+            : lastPayment
+              ? `Last payment ${dollars(lastPayment.amount)} on ${day(lastPayment.date)}. Lease ends ${day(lease.end_date)}.`
+              : `No payments yet. Lease ends ${day(lease.end_date)}.`}
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {lease && (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenLogPayment(lease.lease_id)}
+                aria-label={`Log payment for Unit ${unit.unit_number}`}
+                className={buttonClass('brand')}
+              >
+                Log payment
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenGenerateNotice(lease.lease_id)}
+                className={buttonClass('dark')}
+              >
+                Write notice
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenTenantPortal(lease.tenant_token)}
+                aria-label={`Open tenant portal for ${lease.tenant_name}`}
+                className={buttonClass('dark')}
+              >
+                Tenant view
+              </button>
+            </>
+          )}
+          <button type="button" onClick={onFullDetails} className={buttonClass('dark')}>
+            Full details
+          </button>
+        </div>
+      </div>
+      <dl className="divide-y divide-ink-raised">
+        {lines.map(([label, amount]) => (
+          <div key={label} className="flex justify-between gap-4 py-2 text-label">
+            <dt className="text-on-ink-muted">{label}</dt>
+            <dd className="money font-semibold">{dollars(amount)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 };

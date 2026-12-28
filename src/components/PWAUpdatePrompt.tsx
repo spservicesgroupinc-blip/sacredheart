@@ -1,5 +1,4 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {X} from 'lucide-react';
 import {registerSW} from 'virtual:pwa-register';
 import {buttonClass} from './ui/controls';
 
@@ -50,7 +49,7 @@ export const PWAUpdatePrompt: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="no-print fixed right-4 bottom-36 left-4 z-30 flex animate-stagger-in items-center justify-between gap-4 rounded-control border border-control bg-surface py-2 pr-2 pl-4 sm:right-auto sm:max-w-sm lg:right-6 lg:bottom-6 lg:left-auto"
+      className="no-print fixed right-4 bottom-36 left-4 z-30 flex animate-stagger-in items-center justify-between gap-4 rounded-control border border-control bg-surface py-2 pr-2 pl-4 sm:right-auto sm:max-w-sm md:right-6 md:bottom-6 md:left-auto"
     >
       <div className="min-w-0">
         <p className="text-label font-semibold text-heading">
@@ -77,9 +76,9 @@ export const PWAUpdatePrompt: React.FC = () => {
             setOfflineReady(false);
           }}
           aria-label="Dismiss notification"
-          className="grid size-11 place-items-center rounded-control text-subtext hover:bg-neutral"
+          className="min-h-11 rounded-control px-3 text-label font-semibold text-heading underline underline-offset-4"
         >
-          <X className="size-5" aria-hidden="true" />
+          Close
         </button>
       </div>
     </div>

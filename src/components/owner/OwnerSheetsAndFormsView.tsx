@@ -1,12 +1,4 @@
 import React, {useMemo, useState} from 'react';
-import {
-  Check,
-  Copy,
-  Download,
-  Moon,
-  RefreshCw,
-  Sun,
-} from 'lucide-react';
 import {PMDatabase, RentalApplication} from '../../types/pm';
 import {exportTableToCSV, generateAppsScriptCodeGs, isValidAppsScriptUrl} from '../../lib/pmEngine';
 import {PWAInstallButton} from '../PWAInstallButton';
@@ -196,14 +188,14 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
   );
 
   return (
-    <Page title="Forms, Sheets & Settings" subtitle="Tenant submissions, your data and app setup">
+    <Page title="Records" subtitle="Tenant forms, your data and app setup">
       <Section
-        title="Self-Service Form Submissions"
+        title="Tenant forms"
         description="What tenants and applicants have filled in."
       >
         <div className="space-y-8">
           <div>
-            <SubHead title="Rental Applications" count={db.rental_applications.length} />
+            <SubHead title="Rental applications" count={db.rental_applications.length} />
             {db.rental_applications.length === 0 ? (
               <p className={emptyClass}>No applications yet.</p>
             ) : (
@@ -223,13 +215,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                         </p>
                       </div>
                       <Badge
-                        tone={
-                          app.status === 'Approved'
-                            ? 'success'
-                            : app.status === 'Declined'
-                              ? 'neutral'
-                              : 'warning'
-                        }
+                        tone={app.status === 'Pending Review' ? 'waiting' : 'neutral'}
                       >
                         {app.status}
                       </Badge>
@@ -259,7 +245,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           </div>
 
           <div>
-            <SubHead title="Condition Checklists" count={db.move_inspections.length} />
+            <SubHead title="Condition checklists" count={db.move_inspections.length} />
             {db.move_inspections.length === 0 ? (
               <p className={emptyClass}>No room inspections submitted yet.</p>
             ) : (
@@ -290,7 +276,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           </div>
 
           <div>
-            <SubHead title="Notices to Vacate" count={db.vacate_notices.length} />
+            <SubHead title="Notices to vacate" count={db.vacate_notices.length} />
             {db.vacate_notices.length === 0 ? (
               <p className={emptyClass}>No move-out notices logged.</p>
             ) : (
@@ -310,14 +296,14 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                       <p className="text-meta text-subtext">{vn.reason}</p>
                     </div>
                     {vn.acknowledged ? (
-                      <Badge tone="success">Acknowledged</Badge>
+                      <Badge tone="neutral">Acknowledged</Badge>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onAcknowledgeVacate(vn.vacate_id)}
                         className={buttonClass('secondary')}
                       >
-                        Acknowledge Notice
+                        Acknowledge
                       </button>
                     )}
                   </li>
@@ -331,13 +317,12 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       <section className="border-t border-hairline py-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-section">PM_Database Spreadsheet Inspector</h2>
+            <h2 className="text-section">Your data</h2>
             <p className="mt-1 text-label text-subtext">
               These tables match the 6 main tabs in your Google Sheet.
             </p>
           </div>
           <button type="button" onClick={handleDownloadCsv} className={buttonClass('secondary')}>
-            <Download className="size-5" aria-hidden="true" />
             Export CSV
           </button>
         </div>
@@ -360,7 +345,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           role="region"
           aria-label="Table contents"
           tabIndex={0}
-          className="mt-3 overflow-x-auto border-y border-hairline"
+          className="mt-4 overflow-x-auto rounded-control bg-surface px-4"
         >
           <table className="w-full border-collapse text-left font-code text-meta">
             <thead>
@@ -370,7 +355,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                     key={col}
                     scope="col"
                     className={`border-b border-hairline py-3 pr-6 font-medium whitespace-nowrap text-heading ${
-                      i === 0 ? 'sticky left-0 bg-canvas' : ''
+                      i === 0 ? 'sticky left-0 bg-surface' : ''
                     }`}
                   >
                     {col}
@@ -387,7 +372,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                       <td
                         key={col}
                         className={`max-w-56 truncate py-3 pr-6 text-body ${
-                          i === 0 ? 'sticky left-0 bg-canvas' : ''
+                          i === 0 ? 'sticky left-0 bg-surface' : ''
                         }`}
                         title={String(val ?? '')}
                       >
@@ -403,7 +388,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       </section>
 
       <Section
-        title="Google Apps Script + Automated Email Engine"
+        title="Google Sheet"
         description="Connects the app to your own Google Sheet, with daily rent and late-notice emails at 8:00 AM."
       >
         <ol className="space-y-8">
@@ -462,11 +447,6 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={handleCopyCodeGs} className={buttonClass('secondary')}>
-                {copiedCode ? (
-                  <Check className="size-5" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-5" aria-hidden="true" />
-                )}
                 {copiedCode ? 'Copied Code.gs' : 'Copy Code.gs'}
               </button>
               <button
@@ -474,11 +454,6 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                 onClick={handleDownloadCodeGs}
                 className={buttonClass('secondary')}
               >
-                {downloadedCode ? (
-                  <Check className="size-5" aria-hidden="true" />
-                ) : (
-                  <Download className="size-5" aria-hidden="true" />
-                )}
                 {downloadedCode ? 'Downloaded' : 'Download Code.gs'}
               </button>
               <button
@@ -538,11 +513,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                   disabled={gasStatus.type === 'loading'}
                   className={buttonClass('secondary', 'shrink-0')}
                 >
-                  <RefreshCw
-                    className={`size-5 ${gasStatus.type === 'loading' ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  Sync Google Sheet
+                  {gasStatus.type === 'loading' ? 'Syncing…' : 'Sync Google Sheet'}
                 </button>
               </div>
               {!isLegalNote && statusNote}
@@ -551,11 +522,11 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
         </ol>
       </Section>
 
-      <Section title="App Appearance & PWA Install" description="These apply to this device only.">
+      <Section title="This device" description="These apply to this device only.">
         <div className="divide-y divide-hairline">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
             <p className="text-label font-medium text-heading">
-              {darkMode ? 'Dark Mode' : 'Light Mode'}
+              {darkMode ? 'Dark appearance' : 'Light appearance'}
             </p>
             <button
               type="button"
@@ -563,17 +534,12 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               className={buttonClass('secondary')}
             >
-              {darkMode ? (
-                <Sun className="size-5" aria-hidden="true" />
-              ) : (
-                <Moon className="size-5" aria-hidden="true" />
-              )}
-              {darkMode ? 'Light' : 'Dark'}
+              {darkMode ? 'Use light' : 'Use dark'}
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
             <div className="min-w-0">
-              <p className="text-label font-medium text-heading">Home Screen Installation</p>
+              <p className="text-label font-medium text-heading">Install the app</p>
               <p className="text-meta text-subtext">Opens full screen and works offline</p>
             </div>
             <PWAInstallButton compact />
@@ -582,12 +548,12 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       </Section>
 
       <Section
-        title="Reset Demo Database"
+        title="Start over"
         description="Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged entries."
       >
         <SwipeToConfirm
-          label="Swipe to Reset Local Data"
-          confirmedLabel="Demo Data Restored"
+          label="Swipe to reset demo data"
+          confirmedLabel="Demo data restored"
           variant="destructive"
           onConfirm={onResetDatabase}
         />

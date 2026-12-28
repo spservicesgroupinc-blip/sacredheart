@@ -12,3 +12,6 @@ const format = (iso: string, options: Intl.DateTimeFormatOptions) => {
 
 export const day = (iso: string) => format(iso, {month: 'short', day: 'numeric', year: 'numeric'});
 export const month = (iso: string) => format(iso, {month: 'long', year: 'numeric'});
+
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+export const countWord = (n: number) => WORDS[n] ?? String(n);

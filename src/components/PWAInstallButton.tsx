@@ -1,5 +1,4 @@
 import React, {useState} from 'react';
-import {Download, Share} from 'lucide-react';
 import {usePWAInstall} from '../hooks/usePWAInstall';
 import {buttonClass} from './ui/controls';
 import {Sheet} from './ui/Sheet';
@@ -7,13 +6,11 @@ import {Sheet} from './ui/Sheet';
 interface PWAInstallButtonProps {
   compact?: boolean;
   fullWidth?: boolean;
-  iconOnly?: boolean;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   compact = false,
   fullWidth = false,
-  iconOnly = false,
 }) => {
   const {isInstallable, isInstalled, isIOS, platform, install} = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
@@ -31,17 +28,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   };
 
   const buttonLabel = isIOS
-    ? 'Add to Home Screen'
+    ? 'Add to home screen'
     : platform === 'desktop'
-      ? 'Install Desktop App'
-      : 'Install App';
+      ? 'Install app'
+      : 'Install app';
 
   const steps: React.ReactNode[] =
     platform === 'ios'
       ? [
           <>
-            Tap the <Share className="inline size-5 align-text-bottom" aria-hidden="true" />{' '}
-            <strong>Share</strong> button in your Safari toolbar.
+            Tap the            <strong>Share</strong> button in your Safari toolbar.
           </>,
           <>
             Scroll down and tap <strong>Add to Home Screen</strong>, then confirm <strong>Add</strong>.
@@ -76,15 +72,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         aria-label={buttonLabel}
         title={buttonLabel}
         className={
-          iconOnly
-            ? 'grid size-11 place-items-center rounded-control text-on-ink-muted'
-            : compact
-              ? buttonClass('secondary')
-              : `flex min-h-12 items-center gap-3 rounded-control px-3 text-label font-medium whitespace-nowrap text-body hover:bg-neutral ${fullWidth ? 'w-full' : ''}`
+          compact
+            ? buttonClass('secondary')
+            : `min-h-11 text-left text-label text-on-ink-muted hover:text-on-ink ${fullWidth ? 'w-full' : ''}`
         }
       >
-        <Download className="size-5 shrink-0" aria-hidden="true" />
-        {!iconOnly && <span>{buttonLabel}</span>}
+        {buttonLabel}
       </button>
 
       {showGuide && (

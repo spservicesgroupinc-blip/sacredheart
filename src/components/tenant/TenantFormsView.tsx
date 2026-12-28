@@ -1,5 +1,4 @@
 import React, {useState} from 'react';
-import {Camera, CheckCircle2, ClipboardCheck, FileUp, LogOut, UserPlus} from 'lucide-react';
 import {
   Lease,
   MoveInspection,
@@ -43,7 +42,6 @@ const FormMessage: React.FC<{error: string; feedback: string}> = ({error, feedba
     )}
     {feedback && (
       <p role="status" className="flex items-start gap-2 text-label font-medium text-success">
-        <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <span>{feedback}</span>
       </p>
     )}
@@ -175,18 +173,17 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   };
 
   return (
-    <Page title="Online Forms & Checklists" subtitle="For residents and applicants">
+    <Page title="Forms" subtitle="For residents and applicants">
       <div className="max-w-2xl pb-8">
         <PickRow label="Choose a form">
           {(
             [
-              ['inspection', 'Move Checklist', ClipboardCheck],
-              ['vacate', 'Notice to Vacate', LogOut],
-              ['application', 'Rental App', UserPlus],
-            ] as [ActiveFormTab, string, typeof ClipboardCheck][]
-          ).map(([key, label, Icon]) => (
+              ['inspection', 'Move checklist'],
+              ['vacate', 'Notice to vacate'],
+              ['application', 'Rental application'],
+            ] as [ActiveFormTab, string][]
+          ).map(([key, label]) => (
             <Pick key={key} active={activeTab === key} onClick={() => setActiveTab(key)}>
-              <Icon className="hidden size-5 shrink-0 sm:inline" aria-hidden="true" />
               {label}
             </Pick>
           ))}
@@ -195,7 +192,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
         {/* Form 1: Move-In / Move-Out Condition Checklist */}
         {activeTab === 'inspection' && (
           <form onSubmit={handleInspectionSubmit} className="mt-8">
-            <h2 className="text-section">Room-by-Room Condition Checklist</h2>
+            <h2 className="text-section">Condition checklist</h2>
             <p className="mt-1 text-label text-subtext">
               Note the condition of each room and add a photo from your phone.
             </p>
@@ -209,10 +206,10 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
               </PickRow>
             </div>
 
-            <div className="mt-4 divide-y divide-hairline border-y border-hairline">
+            <div className="mt-4 space-y-1.5">
               {rooms.map((room, idx) => (
-                <section key={room.room} aria-label={room.room} className="space-y-3 py-6">
-                  <h3 className="text-label">{room.room}</h3>
+                <section key={room.room} aria-label={room.room} className="space-y-3 rounded-control bg-surface p-4 md:p-6">
+                  <h3 className="font-big text-section">{room.room}</h3>
                   <PickRow label={`${room.room} condition`}>
                     {(['Good', 'Fair', 'Needs Repair'] as RoomCondition['condition'][]).map((c) => (
                       <Pick
@@ -249,7 +246,6 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
                     </label>
 
                     <label className={buttonClass('secondary', fileLabelClass)}>
-                      <Camera className="size-5 shrink-0" aria-hidden="true" />
                       <span>{room.photo_data_url ? 'Photo Added' : 'Add Photo'}</span>
                       <input
                         type="file"
@@ -523,7 +519,6 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
               <div className="min-w-0 sm:col-span-2">
                 <span className={labelClass}>Paystubs / Photo ID</span>
                 <label className={buttonClass('secondary', `w-full min-w-0 ${fileLabelClass}`)}>
-                  <FileUp className="size-5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{appDocName || 'Attach a file'}</span>
                   <input
                     type="file"

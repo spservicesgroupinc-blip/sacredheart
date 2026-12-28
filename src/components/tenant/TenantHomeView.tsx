@@ -1,5 +1,4 @@
 import React, {useState} from 'react';
-import {CheckCircle2, ShieldAlert, Wrench} from 'lucide-react';
 import {Lease, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {buttonClass, Line, Page} from '../ui/controls';
@@ -53,41 +52,50 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
         title={`Welcome home, ${lease.tenant_name.split(' ')[0]}`}
         subtitle={`${unit.property_name}, Unit ${unit.unit_number}`}
         action={
-          balance > 0 && !lease.block_online_payments ? (
-            <button
-              type="button"
-              disabled={paying}
-              onClick={handleOnlinePay}
-              className={buttonClass('primary', 'lg:absolute lg:top-0 lg:right-0 lg:w-max!')}
-            >
-              {paying ? 'Recording payment…' : `Record payment of ${money(balance)}`}
-            </button>
-          ) : (
-            <button type="button" onClick={onGoToAIChat} className={buttonClass('primary')}>
-              Report a problem
-            </button>
-          )
+          <button type="button" onClick={onGoToAIChat} className={buttonClass('primary')}>
+            Report a problem
+          </button>
         }
       >
         <div className="grid gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
           <div className="min-w-0 space-y-10">
             <section aria-labelledby="balance-heading">
-              <h2 id="balance-heading" className="text-section">
-                {balance > 0 ? 'Current balance due' : 'Nothing is due'}
-              </h2>
-              <p className="money display-tight mt-1 text-display font-semibold text-heading">
-                {money(Math.max(0, balance))}
-              </p>
-              <p className="mt-1 text-label text-subtext">
-                Monthly rent is {dollars(lease.rent_amount)}, due on day {lease.due_day} of each month.
-              </p>
+              <div
+                className={`flex flex-wrap items-end justify-between gap-x-8 gap-y-6 rounded-control p-4 md:p-6 ${
+                  balance > 0 ? 'bg-brand text-on-brand' : 'bg-surface text-heading'
+                }`}
+              >
+                <span aria-hidden="true" className="door door-number">
+                  {unit.unit_number}
+                </span>
+                <div className="min-w-0">
+                  <h2 id="balance-heading" className="text-section text-current">
+                    {balance > 0 ? 'You owe' : 'You are paid up'}
+                  </h2>
+                  <p className="money display-tight text-display font-semibold">
+                    {money(Math.max(0, balance))}
+                  </p>
+                  <p className="mt-1 text-label">
+                    Rent is {dollars(lease.rent_amount)}, due on day {lease.due_day} of each month.
+                  </p>
+                  {balance > 0 && !lease.block_online_payments && (
+                    <button
+                      type="button"
+                      disabled={paying}
+                      onClick={handleOnlinePay}
+                      className="mt-4 min-h-12 rounded-control bg-ink px-4 text-label font-semibold text-on-ink hover:bg-ink-raised"
+                    >
+                      {paying ? 'Recording payment…' : `Record payment of ${money(balance)}`}
+                    </button>
+                  )}
+                </div>
+              </div>
 
               {lease.block_online_payments ? (
                 <div
                   role="alert"
                   className="mt-4 flex items-start gap-3 rounded-control bg-danger-soft p-4 text-label text-danger"
                 >
-                  <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
                     <p className="font-semibold">Online payments are currently paused for your unit</p>
                     <p className="mt-1">
@@ -97,7 +105,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                   </div>
                 </div>
               ) : balance > 0 ? (
-                <p className="mt-4 rounded-control bg-warning-soft p-4 text-label text-warning">
+                <p className="mt-3 text-label text-subtext">
                   This demo does not move money yet. Recording a payment only updates the ledger in
                   this browser.
                 </p>
@@ -106,7 +114,6 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                   role="status"
                   className="mt-4 flex items-start gap-2 text-label font-medium text-success"
                 >
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                   <span>
                     {paidConfirmation
                       ? 'Payment recorded in the ledger. No money was moved.'
@@ -118,7 +125,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
 
             <section aria-labelledby="history-heading">
               <h2 id="history-heading" className="text-section">
-                Payment & Ledger History
+                Payments and charges
               </h2>
               {unitLedger.length === 0 ? (
                 <p className="mt-2 text-label text-subtext">
@@ -139,9 +146,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                         </div>
                         <div className="shrink-0 text-right">
                           <p
-                            className={`money text-label font-semibold ${
-                              isCredit ? 'text-success' : 'text-heading'
-                            }`}
+                            className="money text-copy font-semibold text-heading"
                           >
                             {isCredit ? '−' : ''}
                             {money(row.amount)}
@@ -159,34 +164,33 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
           <aside className="min-w-0 space-y-10">
             <section aria-labelledby="unit-info-heading">
               <h2 id="unit-info-heading" className="text-section">
-                Lease & Unit Information
+                Your unit
               </h2>
               <dl className="mt-2 divide-y divide-hairline border-y border-hairline">
                 <div className="py-3">
                   <dt className="flex items-center gap-2 text-label font-medium text-heading">
-                    <Wrench className="size-5 shrink-0 text-accent" aria-hidden="true" />
-                    Emergency Water Shutoff Valve
+                    Water shutoff, in an emergency
                   </dt>
                   <dd className="mt-1 text-label">{unit.shutoff_valve_location}</dd>
                 </div>
                 <div className="py-3">
-                  <dt className="text-label font-medium text-heading">Utilities & Trash</dt>
+                  <dt className="text-label font-medium text-heading">Utilities and trash</dt>
                   <dd className="mt-1 text-label">{unit.utility_notes}</dd>
                 </div>
                 <div className="py-3">
-                  <dt className="text-label font-medium text-heading">Lease Term</dt>
+                  <dt className="text-label font-medium text-heading">Lease term</dt>
                   <dd className="money mt-1 text-label">
                     {day(lease.start_date)} to {day(lease.end_date)}
                   </dd>
                 </div>
-                <Line label="Security Deposit">{dollars(lease.security_deposit)}</Line>
+                <Line label="Security deposit">{dollars(lease.security_deposit)}</Line>
               </dl>
               <button
                 type="button"
                 onClick={() => setShowLeaseModal(true)}
                 className={buttonClass('secondary', 'mt-4 w-full')}
               >
-                View Lease Summary
+                Read lease summary
               </button>
             </section>
 
@@ -197,8 +201,8 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
               <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
                 <li>
                   <button type="button" onClick={onGoToAIChat} className={rowClass}>
-                    <span className="block text-label font-semibold text-accent">
-                      AI Maintenance & Lease Assistant
+                    <span className="block text-label font-semibold text-heading underline underline-offset-4">
+                      Ask a question or report a repair
                     </span>
                     <span className="mt-1 block text-meta text-subtext">
                       Snap a photo of a leak or ask questions about pets, trash, and your lease.
@@ -207,8 +211,8 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                 </li>
                 <li>
                   <button type="button" onClick={onGoToForms} className={rowClass}>
-                    <span className="block text-label font-semibold text-accent">
-                      Move-In Checklist & Notice Forms
+                    <span className="block text-label font-semibold text-heading underline underline-offset-4">
+                      Move-in checklist and notices
                     </span>
                     <span className="mt-1 block text-meta text-subtext">
                       Upload room inspection photos or submit a 30-day Notice to Vacate.
@@ -223,7 +227,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
 
       {showLeaseModal && (
         <Sheet
-          title={`Signed Lease Summary, Unit ${unit.unit_number}`}
+          title={`Lease summary, unit ${unit.unit_number}`}
           subtitle={`Lease ${lease.lease_id}, ${day(lease.start_date)} to ${day(lease.end_date)}`}
           onClose={() => setShowLeaseModal(false)}
         >

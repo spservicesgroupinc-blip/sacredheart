@@ -1,5 +1,4 @@
 import React, {useMemo, useState} from 'react';
-import {Check, Printer} from 'lucide-react';
 import {
   Lease,
   NoticeDeliveryMethod,
@@ -97,7 +96,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
 
   return (
     <Sheet
-      title={readOnlyNotice ? 'Notice PDF Record' : 'PDF Notice Generator'}
+      title={readOnlyNotice ? 'Notice' : 'Write a notice'}
       subtitle="Filled in from the current ledger balance"
       closeLabel="Close notice modal"
       size="wide"
@@ -109,7 +108,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
             <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="notice-lease-select" className={labelClass}>
-                  Tenant & Unit
+                  Tenant
                 </label>
                 <select
                   id="notice-lease-select"
@@ -131,7 +130,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
 
               <div>
                 <label htmlFor="notice-type-select" className={labelClass}>
-                  Notice Template
+                  Kind of notice
                 </label>
                 <select
                   id="notice-type-select"
@@ -210,8 +209,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
                   onClick={() => window.print()}
                   className={buttonClass('secondary')}
                 >
-                  <Printer className="size-5" aria-hidden="true" />
-                  Print / Save PDF
+                  Print or save PDF
                 </button>
                 <button
                   type="button"
@@ -219,12 +217,11 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
                   onClick={() => handleDispatchNotice(close)}
                   className={buttonClass()}
                 >
-                  {sentSuccess && <Check className="size-5" aria-hidden="true" />}
                   {sentSuccess
                     ? 'Added to the log'
                     : deliveryMethod === 'Email'
-                      ? 'Log as Emailed'
-                      : 'Log as Posted'}
+                      ? 'Log as emailed'
+                      : 'Log as posted'}
                 </button>
               </div>
             </div>
@@ -236,8 +233,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
               onClick={() => window.print()}
               className={buttonClass('primary', 'no-print w-full')}
             >
-              <Printer className="size-5" aria-hidden="true" />
-              Print / Export PDF
+              Print or save PDF
             </button>
           )}
         </div>

@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
-import {AlertTriangle, CheckCircle2, Phone, Send} from 'lucide-react';
 import {MaintenanceTicket, PMDatabase, TicketStatus, Vendor, VendorTrade} from '../../types/pm';
-import {Badge, buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {calculateLeaseBalance} from '../../lib/pmEngine';
+import {Badge, buttonClass, Door, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
 import {dollars} from '../ui/format';
 
 interface OwnerMaintenanceViewProps {
@@ -70,8 +70,11 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
     return `Unit ${unit?.unit_number ?? ticket.unit_id}, ${lease?.tenant_name ?? 'Resident'}`;
   };
 
+  const unitNumberOf = (ticket: MaintenanceTicket) =>
+    db.properties_units.find((u) => u.unit_id === ticket.unit_id)?.unit_number ?? ticket.unit_id;
+
   return (
-    <Page title="Maintenance & Vendors" subtitle="Repairs that need you, and who to call">
+    <Page title="Repairs" subtitle="What needs you, and who to call">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label="Maintenance tickets" className="min-w-0">
           <PickRow label="Show tickets">
@@ -87,24 +90,29 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
           {filteredTickets.length === 0 ? (
             <div className="mt-4 border-t border-hairline py-8">
               <p className="text-copy font-semibold text-heading">
-                No maintenance tickets in this view
+                No repairs in this view
               </p>
               <p className="mt-1 text-label text-subtext">
-                Tickets submitted via the Tenant AI Maintenance Chat appear here automatically.
+                Repairs that tenants report in the chat appear here.
               </p>
             </div>
           ) : (
-            <ul className="mt-4 border-t border-hairline">
+            <ul className="mt-6 space-y-1.5">
               {filteredTickets.map((ticket, idx) => {
                 const isEmergency = ticket.urgency === 'Emergency';
                 return (
                   <li
                     key={ticket.ticket_id}
                     style={{'--i': idx} as React.CSSProperties}
-                    className="animate-stagger-in border-b border-hairline py-6"
+                    className="animate-stagger-in rounded-control bg-surface p-4 md:p-6"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
+                    <div className="flex items-start gap-4">
+                      <Door
+                        onCard
+                        number={unitNumberOf(ticket)}
+                        owes={calculateLeaseBalance(ticket.lease_id, db.rent_ledger) > 0}
+                      />
+                      <div className="min-w-0 flex-1">
                         <h2 className="text-section">{ticket.issue_summary}</h2>
                         <p className="mt-1 text-meta text-subtext">
                           {getUnitLabel(ticket)}, {ticket.ticket_id}
@@ -120,24 +128,13 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
 
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Badge
-                        tone={
-                          isEmergency
-                            ? 'danger'
-                            : ticket.urgency === 'Normal'
-                              ? 'warning'
-                              : 'neutral'
-                        }
+                        tone={isEmergency ? 'danger' : 'neutral'}
                       >
-                        {isEmergency && <AlertTriangle className="size-4" aria-hidden="true" />}
                         {ticket.urgency === 'Emergency' ? 'Emergency' : `${ticket.urgency} urgency`}
                       </Badge>
                       <Badge
                         tone={
-                          ticket.status === 'Resolved'
-                            ? 'success'
-                            : ticket.status === 'Needs Approval'
-                              ? 'warning'
-                              : 'info'
+                          ticket.status === 'New' || ticket.status === 'Needs Approval' ? 'waiting' : 'neutral'
                         }
                       >
                         {ticket.status}
@@ -157,7 +154,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <p className="text-label text-subtext">
-                        Assigned Contractor:{' '}
+                        Contractor:{' '}
                         <span className="font-medium text-heading">
                           {ticket.assigned_vendor || 'Unassigned'}
                         </span>
@@ -170,8 +167,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                             onClick={() => onUpdateTicketStatus(ticket.ticket_id, 'Resolved')}
                             className={buttonClass('secondary')}
                           >
-                            <CheckCircle2 className="size-5" aria-hidden="true" />
-                            Mark Resolved
+                            Mark resolved
                           </button>
                         )}
                         {(ticket.status === 'New' || ticket.status === 'Needs Approval') && (
@@ -186,8 +182,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                             }
                             className={buttonClass('primary')}
                           >
-                            <Send className="size-5" aria-hidden="true" />
-                            Approve & Dispatch
+                            Approve and dispatch
                           </button>
                         )}
                       </div>
@@ -201,14 +196,14 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
 
         <aside aria-label="Vendors" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-section">Vendors Directory ({db.vendors.length})</h2>
+            <h2 className="text-section">Vendors ({db.vendors.length})</h2>
             <button
               type="button"
               onClick={() => setShowAddVendor((prev) => !prev)}
               aria-expanded={showAddVendor}
               className={buttonClass('ghost', '-mr-2 px-2!')}
             >
-              Add Vendor
+              Add vendor
             </button>
           </div>
 
@@ -217,7 +212,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
               onSubmit={handleCreateVendor}
               className="mt-2 space-y-4 border-t border-hairline py-4"
             >
-              <h3 className="text-copy">Add Preferred Contractor</h3>
+              <h3 className="text-copy">Add a contractor</h3>
               <div>
                 <label htmlFor="vendor-name" className={labelClass}>
                   Contractor name
@@ -311,7 +306,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                   Cancel
                 </button>
                 <button type="submit" className={buttonClass('primary')}>
-                  Save Vendor
+                  Save vendor
                 </button>
               </div>
             </form>
@@ -325,8 +320,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                   <p className="shrink-0 text-meta text-body">{v.trade}</p>
                 </div>
                 <p className="mt-1 text-meta text-subtext">{v.notes}</p>
-                <p className="money mt-2 flex items-center gap-2 text-meta text-body">
-                  <Phone className="size-4 shrink-0" aria-hidden="true" />
+                <p className="money mt-2 text-label font-semibold text-heading">
                   {v.phone}
                 </p>
                 <p className="text-meta break-words text-subtext">{v.email}</p>

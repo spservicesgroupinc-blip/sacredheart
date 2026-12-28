@@ -1,5 +1,4 @@
 import React, {useRef, useState} from 'react';
-import {ArrowRight, Check} from 'lucide-react';
 
 interface SwipeToConfirmProps {
   label: string;
@@ -121,16 +120,10 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
           }}
         >
           <div
-            className={`grid h-full w-11 place-items-center rounded-control text-surface ${
+            className={`h-full w-11 rounded-control ${
               confirmed ? 'bg-success' : isRed ? 'bg-danger' : 'bg-warning'
             }`}
-          >
-            {confirmed ? (
-              <Check className="size-5" aria-hidden="true" />
-            ) : (
-              <ArrowRight className="size-5" aria-hidden="true" />
-            )}
-          </div>
+          />
         </div>
       </div>
       <button
