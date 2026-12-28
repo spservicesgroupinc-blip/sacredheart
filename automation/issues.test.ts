@@ -38,7 +38,16 @@ test('danger is caught in plain words and ordinary repairs are not', () => {
     'The fire alarm is going off, battery is new', 'The smoke detector is beeping', 'Water is pouring from the ceiling',
     'My apartment is filling with water', 'There are wires exposed in the bathroom', 'gas is coming out of the stove',
     'It smells like rotten eggs by the stove', 'The outlet is melting', 'There’s smoke, no fire yet',
-    'The outlet is smoking in the kitchen', 'This is an emergency', 'the ceiling is falling down',
+    'The outlet is smoking in the kitchen', 'Carbon monoxide detector reads 120 ppm',
+    'The carbon monoxide detector was triggered', 'CO alarm is ringing', 'CO alarm keeps alarming',
+    'Our carbon monoxide alarm is on and says evacuate', 'I checked the wires behind the stove and they are smoking',
+    'Both outlets are hot and they keep smoking', 'There is a pot smoking on the stove and nobody is home',
+    'Every smoke alarm in the building is beeping', 'Smoke detector beeping, I changed the battery and it won’t quit',
+    'the light switch zapped me', 'The faucet shocks me', 'My son was shocked touching the outlet',
+    'water is leaking into the breaker box', 'water leaking into the outlet', 'power strip melted', 'The outlet burned up',
+    'I smell burned plastic', 'the stove exploded', 'smells like propane', 'the gas line broke', 'gas alarm going off',
+    'downed power line', 'The ceiling came down on my bed', 'the floor caved in', 'Water is coming through the light fixture',
+    'This is an emergency', 'the ceiling is falling down',
   ])
     assert.ok(isDanger(text), text);
   for (const text of [
@@ -48,8 +57,14 @@ test('danger is caught in plain words and ordinary repairs are not', () => {
     'My neighbor is smoking on the balcony', 'Smoke detector is missing in the hallway',
     'The stove burner won’t spark', 'The emergency exit light is out', 'No gas smell, the stove just won’t light',
     'The bulb is burning out', 'The water is burning hot', 'CO detector is missing',
+    'There are fire ants in the yard', 'My fire stick won’t connect to the wifi', 'I was shocked by how high my rent went',
+    'My tub is not filling with water', 'The fire inspector came by', 'The ceiling paint is falling off',
+    'Is smoking allowed on the balcony?', 'It doesn’t smell like gas', 'My smoke alarm needs a new battery, it beeps',
   ])
     assert.ok(!isDanger(text), text);
+  for (const text of ['There’s no water coming out now', 'No water on the floor', 'There is no water damage'])
+    assert.ok(!isPressing(text), text);
+  assert.ok(isPressing('We have no water'));
   assert.ok(isPressing('We have no heat'));
   assert.ok(isPressing('Water is coming through the ceiling'));
 });
@@ -92,6 +107,18 @@ test('a second danger in the same report alerts everyone again', () => {
   assert.match(alerts[1].text, /fire in the kitchen/);
   run(s, start + 36 * minute);
   assert.equal(s.mail.filter((m) => m.kind === 'Backup').length, 1);
+});
+test('gas never points to the water valve, and good news does not restart the alarm', () => {
+  const {s, l} = example();
+  const c = report(s, l, 'Gas is leaking from the stove', [], start);
+  assert.doesNotMatch(said(s, c.id)[0], /water shutoff/);
+  acknowledge(s, c.id, start + minute);
+  reply(s, l.lease_id, c.id, 'The gas company fixed the leak, thank you', start + 60 * minute);
+  run(s, start + 90 * minute);
+  assert.equal(s.mail.filter((m) => m.kind === 'Alert').length, 1);
+  assert.ok(!s.mail.some((m) => m.kind === 'Backup'));
+  reply(s, l.lease_id, c.id, 'It smells like gas again', start + 91 * minute);
+  assert.equal(s.mail.filter((m) => m.kind === 'Alert').length, 2);
 });
 test('an urgent report that turns dangerous calls the backup a second time', () => {
   const {s, l} = example();

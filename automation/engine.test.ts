@@ -90,6 +90,19 @@ test('a refund neither replaces the next rent nor makes paid rent late', () => {
   assert.equal(rent.length, 1);
   assert.ok(!s.lateFees?.some((q) => q.cycle.startsWith('2027-01')));
 });
+test('rent added by hand is not charged again, and a small extra charge does not make rent late', () => {
+  const {s, l, id} = example();
+  l.end_date = '2028-01-01';
+  const hand = (date: string, amount: number, notes = '') => ({...paidBy(id, date, amount, 'owner:' + date), type: 'Charge', payment_method: 'System', notes}) as const;
+  s.db.rent_ledger = [hand('2027-01-01', 2150), hand('2027-01-10', 60, 'Lockout'), paidBy(id, '2027-01-01', 2150)];
+  for (let d = 10; d < 100; d++) {
+    run(s, start + d * day);
+    const today = new Date(start + d * day).toISOString().slice(0, 10);
+    if (today.endsWith('-01')) addEntry(s, paidBy(id, today, 2150), start + d * day);
+  }
+  assert.equal(balance(s, id), 60);
+  assert.equal(s.lateFees?.length ?? 0, 0);
+});
 test('an old unpaid fee never leads to another fee', () => {
   const {s, l, id} = example();
   l.end_date = '2028-01-01';

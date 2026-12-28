@@ -221,7 +221,7 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
           ['email.delivered', 'email.bounced', 'email.failed', 'email.complained'].includes(event.type)
         ) {
           m.status = event.type === 'email.delivered' ? 'Delivered' : 'Failed';
-          if (m.status === 'Failed' && m.lease)
+          if (m.status === 'Failed' && m.lease && !['Alert', 'Backup', 'Digest'].includes(m.kind))
             queue(
               s,
               'Alert',
@@ -258,7 +258,8 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
     const key = uid();
     s.pending[key] = {lease, cents, until: now + 3600000};
     save();
-    const session = await stripe.checkout.sessions.create(
+    const session = await stripe.checkout.sessions
+      .create(
       {
         mode: 'payment',
         metadata: {pmRef: key},
@@ -273,7 +274,14 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
         ],
       },
       {idempotencyKey: key},
-    );
+    )
+      .catch((e) => {
+        // No payment page was ever opened, so nothing should block the next try.
+        s.pending[key].failed = true;
+        save();
+        console.error('Checkout could not start', e instanceof Error ? e.message : '');
+        throw Error('The payment page could not open. Try again in a minute.');
+      });
     s.pending[key].url = session.url || undefined;
     save();
     return session.url;

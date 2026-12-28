@@ -1,5 +1,5 @@
 import type {ChatMessage, Lease, MaintenanceTicket} from '../src/types/pm.ts';
-import {isDanger, isPressing, isWater, SAFETY} from '../src/lib/danger.ts';
+import {isAllClear, isDanger, isPressing, isWater, SAFETY} from '../src/lib/danger.ts';
 import {day, queue, requireThat, uid, type Case, type State} from './engine.ts';
 
 export const MAX_QUESTIONS = 2;
@@ -91,7 +91,9 @@ function alarm(s: State, c: Case, label: string, words: string, now: number, kee
 }
 const shutoff = (s: State, c: Case, text: string) => {
   const where = unitOf(s, c.lease)?.shutoff_valve_location;
-  return isWater(text) && where ? where : '';
+  // Never send someone back inside for a water valve when the danger is something else.
+  const other = /\b(gas|propane|fire|flames?|smok\w*|carbon monoxide|spark\w*|burn\w*|outlet|electric\w*|shock\w*)\b/i;
+  return isWater(text) && !other.test(text) && where ? where : '';
 };
 
 /** The tenant's own words name a danger. Every such message gets the safety words and a new alert. */
@@ -116,6 +118,7 @@ function urgentNow(s: State, c: Case, words: string, now: number, emailed: boole
   alarm(s, c, 'Urgent repair', words, now);
 }
 function react(s: State, c: Case, words: string, now: number, emailed: boolean) {
+  if (c.danger && c.ack && isAllClear(words)) return;
   if (isDanger(words)) dangerNow(s, c, words, now, emailed);
   else if (isPressing(words) && ticketOf(s, c.id)!.urgency !== 'Emergency')
     urgentNow(s, c, words, now, emailed);
@@ -217,7 +220,7 @@ export function applySort(
     if (t.urgency !== 'Emergency') t.urgency = sorted.urgency;
     return;
   }
-  if (c.danger || t.urgency === 'Emergency') return;
+  if (c.danger) return;
   c.danger = true;
   say(
     c,

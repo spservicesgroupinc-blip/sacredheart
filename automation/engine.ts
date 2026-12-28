@@ -648,7 +648,10 @@ export function run(s: State, now: number) {
     for (let ym = from.slice(0, 7); ym <= month; ym = shift(ym + '-28', 7).slice(0, 7)) {
       const due = dueOn(ym, l.due_day);
       if (due < from || due > today || due > l.end_date) continue;
-      if (ledger(s, id).some((e) => isRent(e) && e.date.startsWith(ym))) continue;
+      // Rent the landlord once added by hand counts too, whatever it was called.
+      const billed = (e: RentLedgerEntry) =>
+        isRent(e) || (e.type === 'Charge' && e.entry_id.startsWith('owner:') && e.amount === l.rent_amount);
+      if (ledger(s, id).some((e) => billed(e) && e.date.startsWith(ym))) continue;
       addEntry(
         s,
         {

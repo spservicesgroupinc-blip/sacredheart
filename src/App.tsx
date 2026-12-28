@@ -260,6 +260,25 @@ export default function App({p, send, switchView}: AppProps) {
       </aside>
 
       <PWAUpdatePrompt />
+      {tenant && !inThread && [...unsent, ...outbox.items].some((o) => o.status === 'failed') && (
+        <div role="alert" className="flex items-center justify-between gap-4 bg-emergency px-4 py-2 text-label text-on-emergency md:ml-(--rail)">
+          Your report was not sent.
+          <button
+            type="button"
+            className="min-h-11 shrink-0 font-semibold underline underline-offset-4"
+            onClick={() => {
+              const missed = unsent.find((o) => o.status === 'failed');
+              const reply = outbox.items.find((o) => o.status === 'failed');
+              setPaying(false);
+              setTenantTab('report');
+              if (missed) setThreadKey(missed.ref);
+              else if (reply?.ticket) openIssue(reply.ticket);
+            }}
+          >
+            Open it
+          </button>
+        </div>
+      )}
 
       <main
         className={`flex min-h-0 min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-[var(--rail)] ${
@@ -300,9 +319,9 @@ export default function App({p, send, switchView}: AppProps) {
                 act(
                   'ack',
                   {ticket},
-                  p.mail.some((m) => m.kind === 'Backup' && m.ticket === ticket && m.status !== 'Cancelled')
+                  p.mail.some((m) => m.kind === 'Backup' && m.ticket === ticket && ['Accepted', 'Delivered'].includes(m.status))
                     ? 'Noted. The backup contact was already alerted.'
-                    : 'Noted. The backup contact won’t be alerted.',
+                    : 'Noted. You’ve answered this emergency.',
                 )
               }
             />

@@ -218,6 +218,13 @@ export const OwnerRent: React.FC<OwnerRentProps> = ({
           <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
             {notes.map((m) => (
               <li key={m.id} className="py-3 text-label break-words">
+                {m.status === 'Failed' && (
+                  <strong className="block font-semibold">
+                    {m.kind === 'Backup'
+                      ? 'The backup contact could not be emailed.'
+                      : 'This could not be emailed to you.'}
+                  </strong>
+                )}
                 {m.text}
                 <span className="block text-meta text-subtext">{timeLabel(new Date(m.at).toISOString())}</span>
               </li>

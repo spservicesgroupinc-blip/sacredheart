@@ -14,7 +14,7 @@ export function dueOn(month: string, dueDay: number) {
 export const isRefund = (e: RentLedgerEntry) => e.entry_id.startsWith('refund:');
 /** A month's rent, as opposed to a refund or something the landlord added by hand. */
 export const isRent = (e: RentLedgerEntry) =>
-  e.type === 'Charge' && !isRefund(e) && !e.entry_id.startsWith('owner:');
+  e.type === 'Charge' && !isRefund(e) && (!e.entry_id.startsWith('owner:') || /\brent\b/i.test(e.notes));
 
 /**
  * What is still unpaid, oldest first. Money received covers rent first, then refunds and late
@@ -23,7 +23,7 @@ export const isRent = (e: RentLedgerEntry) =>
 export function unpaid(rows: RentLedgerEntry[]) {
   const cents = (e: RentLedgerEntry) => Math.round(e.amount * 100);
   const isMoney = (e: RentLedgerEntry) => e.type === 'Payment' || e.type === 'Credit';
-  const extra = (e: RentLedgerEntry) => Number(e.type === 'Late Fee' || isRefund(e));
+  const extra = (e: RentLedgerEntry) => Number(!isRent(e));
   let money = rows.filter(isMoney).reduce((sum, e) => sum + cents(e), 0);
   return rows
     .filter((e) => !isMoney(e))
@@ -67,7 +67,7 @@ export function rentStatus(
   return {
     state: date === today ? 'today' : 'overdue',
     date,
-    extrasOnly: left.every(({entry}) => entry.type === 'Late Fee' || isRefund(entry)),
+    extrasOnly: left.every(({entry}) => !isRent(entry)),
   };
 }
 
