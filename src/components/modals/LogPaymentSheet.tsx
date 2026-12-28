@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Lease, LedgerEntryType, PaymentMethod, PropertyUnit, RentLedgerEntry} from '../../types/pm';
+import {todayIso} from '../../lib/dates';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {buttonClass, inputClass, labelClass, Line, Pick} from '../ui/controls';
 import {money} from '../ui/format';
@@ -34,7 +35,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
   const [leaseId, setLeaseId] = useState(defaultLeaseId);
   const [entryType, setEntryType] = useState<LedgerEntryType>('Payment');
   const [method, setMethod] = useState<PaymentMethod>('Zelle');
-  const [date, setDate] = useState('2026-12-28');
+  const [date, setDate] = useState(todayIso);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
@@ -78,8 +79,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       type: entryType,
       amount: Math.round(numeric * 100) / 100,
       payment_method: entryType === 'Charge' || entryType === 'Late Fee' ? 'System' : method,
-      notes: notes.trim() || `${method} ${entryType.toLowerCase()} logged by owner`,
-      receipt_url: entryType === 'Payment' ? `#rcpt-${Date.now()}` : '',
+      notes: notes.trim(),
+      receipt_url: '',
     });
     close();
   };

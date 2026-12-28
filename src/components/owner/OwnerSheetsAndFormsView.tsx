@@ -208,10 +208,21 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                           {app.applicant_name}
                         </p>
                         <p className="text-meta text-body">
-                          {app.unit_id}, move-in {day(app.desired_move_in)}
+                          {app.unit_id},{' '}
+                          {app.desired_move_in
+                            ? `move-in ${day(app.desired_move_in)}`
+                            : 'no move-in date given'}
                         </p>
                         <p className="money text-meta text-subtext">
-                          {dollars(app.monthly_income)} a month, {app.employer}
+                          {dollars(app.monthly_income)} a month, {app.employer || 'no employer given'}
+                        </p>
+                        <p className="text-meta break-words text-subtext">
+                          {app.email}, {app.phone || 'no phone given'}
+                        </p>
+                        <p className="text-meta break-words text-subtext">
+                          {app.document_name
+                            ? `Named a document: ${app.document_name}. The file itself is not saved.`
+                            : 'No document'}
                         </p>
                       </div>
                       <Badge
@@ -264,7 +275,8 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                         <p className="text-meta text-subtext">Signed by {ins.tenant_signature}</p>
                       </div>
                       <p className="money shrink-0 text-right text-meta text-body">
-                        {ins.rooms.length} rooms
+                        {ins.rooms.filter((room) => room.condition !== 'Not checked').length} of{' '}
+                        {ins.rooms.length} rooms checked
                         <br />
                         {photoCount} photo{photoCount === 1 ? '' : 's'}
                       </p>
@@ -293,7 +305,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                       <p className="text-meta text-body">
                         Move-out: {day(vn.planned_move_out_date)}
                       </p>
-                      <p className="text-meta text-subtext">{vn.reason}</p>
+                      <p className="text-meta text-subtext">{vn.reason || 'No reason given'}</p>
                     </div>
                     {vn.acknowledged ? (
                       <Badge tone="neutral">Acknowledged</Badge>

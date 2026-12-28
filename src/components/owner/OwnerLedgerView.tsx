@@ -5,6 +5,7 @@ import {
   PMDatabase,
   RentEngineRunReport,
 } from '../../types/pm';
+import {rentRunDates, todayIso} from '../../lib/dates';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {buttonClass, Door, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
 import {day, money, month} from '../ui/format';
@@ -30,7 +31,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
 }) => {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('All');
   const [search, setSearch] = useState('');
-  const [engineDate, setEngineDate] = useState('2027-01-01');
+  const [engineDate, setEngineDate] = useState(todayIso);
 
   const leaseMap = useMemo(() => {
     const map = new Map<string, {tenantName: string; unitNumber: string; owes: boolean}>();
@@ -106,7 +107,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
             Last run: {day(lastEngineReport.runDate)}
           </p>
           <p className="money mt-1 text-label text-body">
-            {lastEngineReport.chargesCreated} charges, {lastEngineReport.remindersQueued} reminders,{' '}
+            {lastEngineReport.chargesCreated} charges, {lastEngineReport.remindersQueued} reminders to send,{' '}
             {lastEngineReport.lateFeesApplied} late fees
           </p>
           <ul className="mt-2 space-y-1 text-meta text-subtext">
@@ -163,7 +164,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
                             {entry.type}
                             {entry.payment_method !== 'System' && `, ${entry.payment_method}`}
                           </p>
-                          <p className="text-meta text-subtext">{entry.notes}</p>
+                          {entry.notes && <p className="text-meta text-subtext">{entry.notes}</p>}
                         </div>
                         <div className="shrink-0 text-right">
                           <p
@@ -204,13 +205,9 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
             />
 
             <div role="group" aria-label="Quick dates" className="mt-2 flex flex-wrap gap-2">
-              {[
-                ['2026-12-28', 'Dec 28, reminders'],
-                ['2027-01-01', 'Jan 1, rent'],
-                ['2027-01-06', 'Jan 6, late fees'],
-              ].map(([iso, label]) => (
+              {rentRunDates(todayIso()).map(({iso, what}) => (
                 <Pick key={iso} active={engineDate === iso} onClick={() => setEngineDate(iso)}>
-                  {label}
+                  {day(iso).replace(/, \d{4}$/, '')}, {what}
                 </Pick>
               ))}
             </div>
@@ -254,7 +251,8 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
                           {meta ? `${meta.tenantName}, Unit ${meta.unitNumber}` : notice.lease_id}
                         </p>
                         <p className="text-meta text-subtext">
-                          {day(notice.date_sent)}, {notice.delivery_method}, {notice.status}
+                          {day(notice.date_sent)}, {notice.delivery_method === 'Email' ? 'email' : 'door'},{' '}
+                          {notice.status.toLowerCase()}
                         </p>
                       </div>
                       <button

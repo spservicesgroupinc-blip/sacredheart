@@ -7,6 +7,7 @@ import {
   PropertyUnit,
   RentLedgerEntry,
 } from '../../types/pm';
+import {todayIso} from '../../lib/dates';
 import {calculateLeaseBalance, generateNoticeDocumentContent} from '../../lib/pmEngine';
 import {buttonClass, inputClass, labelClass, Pick} from '../ui/controls';
 import {day, money} from '../ui/format';
@@ -69,7 +70,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
     [selectedLease, ledger],
   );
 
-  const dateIso = readOnlyNotice?.date_sent ?? '2026-12-28';
+  const dateIso = readOnlyNotice?.date_sent ?? todayIso();
 
   const doc = useMemo(() => {
     if (!selectedLease || !selectedUnit) return null;
@@ -83,8 +84,8 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
       date_sent: dateIso,
       notice_type: noticeType,
       delivery_method: deliveryMethod,
-      pdf_url: `#notice-${noticeType.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`,
-      status: deliveryMethod === 'Email' ? 'Sent' : 'Ready to Post',
+      pdf_url: '',
+      status: deliveryMethod === 'Email' ? 'Marked as sent' : 'Marked as posted',
     });
     setSentSuccess(true);
     window.setTimeout(() => {

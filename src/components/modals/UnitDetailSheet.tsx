@@ -124,7 +124,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                             {row.payment_method !== 'System' && `, ${row.payment_method}`}
                           </p>
                           <p className="text-meta text-subtext">
-                            {day(row.date)}. {row.notes}
+                            {[day(row.date), row.notes].filter(Boolean).join('. ')}
                           </p>
                         </div>
                         <span

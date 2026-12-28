@@ -142,7 +142,9 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                             {row.type}
                             {row.payment_method !== 'System' && `, ${row.payment_method}`}
                           </p>
-                          <p className="text-meta break-words text-subtext">{row.notes}</p>
+                          {row.notes && (
+                            <p className="text-meta break-words text-subtext">{row.notes}</p>
+                          )}
                         </div>
                         <div className="shrink-0 text-right">
                           <p

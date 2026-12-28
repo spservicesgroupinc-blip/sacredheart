@@ -388,7 +388,7 @@ export function createSeedDatabase(): PMDatabase {
         notice_type: 'Late',
         delivery_method: 'Email',
         pdf_url: '#notice-NTC-301',
-        status: 'Sent',
+        status: 'Marked as sent',
       },
       {
         notice_id: 'NTC-302',
@@ -397,7 +397,7 @@ export function createSeedDatabase(): PMDatabase {
         notice_type: 'Renewal',
         delivery_method: 'Email',
         pdf_url: '#notice-NTC-302',
-        status: 'Sent',
+        status: 'Marked as sent',
       },
     ],
     rental_applications: [

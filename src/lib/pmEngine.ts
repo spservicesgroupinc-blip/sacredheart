@@ -173,11 +173,11 @@ export function runDailyRentEngine(
           date_sent: runDateIso,
           notice_type: 'Reminder',
           delivery_method: 'Email',
-          pdf_url: `#notice-reminder-${lease.lease_id}-${runDateIso}`,
-          status: 'Sent',
+          pdf_url: '',
+          status: 'Not sent yet',
         });
         remindersQueued += 1;
-        details.push(`Sent rent reminder email to ${lease.tenant_name} (${lease.tenant_email}).`);
+        details.push(`Rent reminder ready to send to ${lease.tenant_name} (${lease.tenant_email}).`);
       }
     }
 
@@ -211,8 +211,8 @@ export function runDailyRentEngine(
           date_sent: runDateIso,
           notice_type: 'Late',
           delivery_method: 'Email',
-          pdf_url: `#notice-late-${lease.lease_id}-${runDateIso}`,
-          status: 'Sent',
+          pdf_url: '',
+          status: 'Not sent yet',
         });
         lateNoticesQueued += 1;
 

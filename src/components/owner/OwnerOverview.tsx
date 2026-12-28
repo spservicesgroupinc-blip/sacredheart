@@ -2,11 +2,8 @@ import React, {useMemo, useState} from 'react';
 import {Lease, PMDatabase, PortfolioKPIs, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance, calculateMonthCollected} from '../../lib/pmEngine';
 import {buttonClass, inputClass, Page, Pick, PickRow} from '../ui/controls';
+import {shiftMonth, todayIso} from '../../lib/dates';
 import {countWord, day, dollars, month} from '../ui/format';
-
-// The app's totals are fixed to this month too (see calculatePortfolioKPIs in App).
-const THIS_MONTH = '2026-12';
-const LAST_MONTH = '2026-11';
 
 interface OwnerOverviewProps {
   db: PMDatabase;
@@ -86,11 +83,12 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
     }))
     .filter((property) => property.rows.length > 0);
 
+  const thisMonth = todayIso().slice(0, 7);
   const billed = (yearMonth: string) =>
     db.rent_ledger
       .filter((e) => e.type === 'Charge' && e.date.startsWith(yearMonth))
       .reduce((sum, e) => sum + e.amount, 0);
-  const months = [LAST_MONTH, THIS_MONTH].map((ym) => ({
+  const months = [shiftMonth(thisMonth, -1), thisMonth].map((ym) => ({
     key: ym,
     label: month(`${ym}-01`).split(' ')[0],
     received: calculateMonthCollected(db.rent_ledger, ym),
@@ -106,7 +104,7 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
           ? 'Everyone has paid'
           : `${countWord(owing.length)} ${owing.length === 1 ? 'unit owes' : 'units owe'} ${dollars(kpis.totalOutstanding)}`
       }
-      subtitle={`December 2026. ${kpis.occupiedUnits} of ${kpis.totalUnits} units leased.${
+      subtitle={`${month(`${thisMonth}-01`)}. ${kpis.occupiedUnits} of ${kpis.totalUnits} units leased.${
         owing.length > 0 ? ' Orange means rent is owed.' : ''
       }`}
       tools={
@@ -267,10 +265,13 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
                   <dt className="flex justify-between gap-4 text-label">
                     <span className="font-semibold text-heading">{m.label}</span>
                     <span className="money">
-                      {dollars(m.received)} of {dollars(m.billed)}
+                      {m.billed > 0 ? `${dollars(m.received)} of ${dollars(m.billed)}` : `${dollars(m.received)}, no rent posted yet`}
                     </span>
                   </dt>
-                  <dd className="mt-1 h-10 overflow-hidden rounded-control bg-brand" aria-hidden="true">
+                  <dd
+                    className={`mt-1 h-10 overflow-hidden rounded-control ${m.billed > 0 ? "bg-brand" : "bg-neutral"}`}
+                    aria-hidden="true"
+                  >
                     <div className="h-full bg-ink" style={{width: `${share}%`}} />
                   </dd>
                 </div>
@@ -297,7 +298,8 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
                 </p>
                 <p className="text-label text-subtext">
                   Unit {db.properties_units.find((u) => u.unit_id === t.unit_id)?.unit_number},{' '}
-                  {dollars(t.estimated_cost)} estimate, {t.status.toLowerCase()}
+                  {t.estimated_cost > 0 ? `${dollars(t.estimated_cost)} estimate` : 'no estimate'},{' '}
+                  {t.status.toLowerCase()}
                 </p>
               </li>
             ))}
@@ -326,10 +328,11 @@ const UnitPanel: React.FC<UnitPanelProps> = ({
   onOpenGenerateNotice,
   onOpenTenantPortal,
 }) => {
+  const thisMonth = todayIso().slice(0, 7);
   const entries = lease ? ledger.filter((e) => e.lease_id === lease.lease_id) : [];
   const sum = (type: RentLedgerEntry['type']) =>
     entries
-      .filter((e) => e.type === type && e.date.startsWith(THIS_MONTH))
+      .filter((e) => e.type === type && e.date.startsWith(thisMonth))
       .reduce((total, e) => total + e.amount, 0);
   const lastPayment = entries
     .filter((e) => e.type === 'Payment')
@@ -337,7 +340,7 @@ const UnitPanel: React.FC<UnitPanelProps> = ({
   const lines: [string, number][] = lease
     ? [
         ['Monthly rent', lease.rent_amount],
-        ['Paid in December', sum('Payment')],
+        [`Paid in ${month(`${thisMonth}-01`).split(' ')[0]}`, sum('Payment')],
         ...(sum('Late Fee') > 0 ? ([['Late fee', sum('Late Fee')]] as [string, number][]) : []),
         ['Owes now', Math.max(0, balance)],
       ]

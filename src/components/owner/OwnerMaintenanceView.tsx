@@ -27,6 +27,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
   const [vendorEmail, setVendorEmail] = useState('');
   const [vendorNotes, setVendorNotes] = useState('');
   const [vendorError, setVendorError] = useState('');
+  const [chosenVendor, setChosenVendor] = useState<Record<string, string>>({});
 
   const filteredTickets = useMemo(() => {
     return db.maintenance_tickets
@@ -53,8 +54,8 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
       name: vendorName.trim(),
       trade: vendorTrade,
       phone: vendorPhone.trim(),
-      email: vendorEmail.trim() || 'dispatch@vendor.example.com',
-      notes: vendorNotes.trim() || 'Added by property owner',
+      email: vendorEmail.trim(),
+      notes: vendorNotes.trim(),
     });
     setVendorName('');
     setVendorPhone('');
@@ -120,7 +121,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="money text-section font-semibold text-heading">
-                          {dollars(ticket.estimated_cost)}
+                          {ticket.estimated_cost > 0 ? dollars(ticket.estimated_cost) : 'None'}
                         </p>
                         <p className="text-meta text-subtext">Estimate</p>
                       </div>
@@ -153,12 +154,38 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                     )}
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-label text-subtext">
-                        Contractor:{' '}
-                        <span className="font-medium text-heading">
-                          {ticket.assigned_vendor || 'Unassigned'}
-                        </span>
-                      </p>
+                      {ticket.assigned_vendor || ticket.status === 'Resolved' ? (
+                        <p className="text-label text-subtext">
+                          Contractor:{' '}
+                          <span className="font-medium text-heading">
+                            {ticket.assigned_vendor || 'None'}
+                          </span>
+                        </p>
+                      ) : (
+                        <div className="w-full sm:w-64">
+                          <label htmlFor={`vendor-${ticket.ticket_id}`} className={labelClass}>
+                            Contractor
+                          </label>
+                          <select
+                            id={`vendor-${ticket.ticket_id}`}
+                            value={chosenVendor[ticket.ticket_id] ?? ''}
+                            onChange={(e) =>
+                              setChosenVendor((prev) => ({
+                                ...prev,
+                                [ticket.ticket_id]: e.target.value,
+                              }))
+                            }
+                            className={inputClass()}
+                          >
+                            <option value="">Choose a contractor</option>
+                            {db.vendors.map((v) => (
+                              <option key={v.vendor_id} value={v.name}>
+                                {v.name}, {v.trade}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                         {ticket.status !== 'Resolved' && (
@@ -177,9 +204,10 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                               onUpdateTicketStatus(
                                 ticket.ticket_id,
                                 'Dispatched',
-                                ticket.assigned_vendor || db.vendors[0]?.name,
+                                ticket.assigned_vendor || chosenVendor[ticket.ticket_id],
                               )
                             }
+                            disabled={!ticket.assigned_vendor && !chosenVendor[ticket.ticket_id]}
                             className={buttonClass('primary')}
                           >
                             Approve and dispatch
@@ -319,11 +347,11 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                   <p className="min-w-0 text-label font-semibold text-heading">{v.name}</p>
                   <p className="shrink-0 text-meta text-body">{v.trade}</p>
                 </div>
-                <p className="mt-1 text-meta text-subtext">{v.notes}</p>
+                {v.notes && <p className="mt-1 text-meta text-subtext">{v.notes}</p>}
                 <p className="money mt-2 text-label font-semibold text-heading">
                   {v.phone}
                 </p>
-                <p className="text-meta break-words text-subtext">{v.email}</p>
+                <p className="text-meta break-words text-subtext">{v.email || 'No email'}</p>
               </li>
             ))}
           </ul>

@@ -74,7 +74,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
     const tenantMsg: ChatMessage = {
       id: `MSG-${Date.now()}-t`,
       role: 'tenant',
-      text: finalText,
+      text,
       photoDataUrl: attachedPhoto?.dataUrl,
       timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}),
     };
@@ -111,7 +111,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
 
       if (triage.shouldCreateTicket || triage.emergencyAlertOwner) {
         const matchedVendor = matchVendorForTrade(vendors, triage.recommendedTrade);
-        matchedVendorName = matchedVendor?.name ?? 'Carlos Mendez Handyman';
+        matchedVendorName = matchedVendor?.name ?? '';
         createdTicketId = onCreateTicket({
           unit_id: unit.unit_id,
           lease_id: lease.lease_id,
@@ -121,7 +121,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
           photo_url: attachedPhoto?.dataUrl ?? '',
           status: triage.emergencyAlertOwner ? 'New' : 'Needs Approval',
           assigned_vendor: matchedVendorName,
-          estimated_cost: Number(triage.estimatedCost) || 150,
+          estimated_cost: Number(triage.estimatedCost) || 0,
         });
       }
 
@@ -225,7 +225,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                     className="mb-3 max-h-48 max-w-full rounded-control object-cover"
                   />
                 )}
-                <p className="whitespace-pre-line">{msg.text}</p>
+                {msg.text && <p className="whitespace-pre-line">{msg.text}</p>}
                 <p className="money mt-1 text-meta text-subtext">{msg.timestamp}</p>
               </div>
 
@@ -235,7 +235,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                     Work order logged: {msg.createdTicketId}
                   </p>
                   <dl className="mt-1 divide-y divide-hairline">
-                    <Line label="Matched contractor">{msg.matchedVendorName}</Line>
+                    <Line label="Matched contractor">{msg.matchedVendorName || 'None yet'}</Line>
                     <Line label="Urgency">{msg.triage?.urgency}</Line>
                   </dl>
                   <p className="text-meta text-subtext">

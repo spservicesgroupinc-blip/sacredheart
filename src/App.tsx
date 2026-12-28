@@ -19,6 +19,7 @@ import {
   Vendor,
 } from './types/pm';
 import {createSeedDatabase} from './data/seedDatabase';
+import {todayIso} from './lib/dates';
 import {calculatePortfolioKPIs, runDailyRentEngine} from './lib/pmEngine';
 import {
   OwnerTab,
@@ -156,7 +157,8 @@ export default function App() {
     dynamicMeta.setAttribute('content', themeColor);
   }, [darkMode]);
 
-  const kpis = useMemo(() => calculatePortfolioKPIs(db, '2026-12'), [db]);
+  const thisMonth = todayIso().slice(0, 7);
+  const kpis = useMemo(() => calculatePortfolioKPIs(db, thisMonth), [db, thisMonth]);
 
   const activeTenantLease = useMemo(() => {
     return (
@@ -276,7 +278,11 @@ export default function App() {
       ...prev,
       notices_log: [...prev.notices_log, nextNotice],
     }));
-    showToast(`${notice.notice_type} notice added to the log. Nothing was emailed.`);
+    showToast(
+      `${notice.notice_type} notice added to the log.${
+        notice.delivery_method === 'Email' ? ' The app did not send an email.' : ''
+      }`,
+    );
   };
 
   const handleRunRentEngine = (dateIso: string) => {
@@ -588,7 +594,7 @@ export default function App() {
                   onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
                   onQuickRunEngine={() => {
                     setOwnerTab('ledger');
-                    handleRunRentEngine('2027-01-01');
+                    handleRunRentEngine(todayIso());
                   }}
                   onOpenTenantPortal={handleOpenTenantPortal}
                 />
@@ -672,12 +678,12 @@ export default function App() {
                   onSubmitOnlinePayment={(amount) =>
                     handleLogLedgerEntry({
                       lease_id: activeTenantLease.lease_id,
-                      date: '2026-12-28',
+                      date: todayIso(),
                       type: 'Payment',
                       amount,
                       payment_method: 'Online',
-                      notes: 'Tenant Portal ACH payment',
-                      receipt_url: `#rcpt-${Date.now()}`,
+                      notes: 'Recorded in the tenant view',
+                      receipt_url: '',
                     })
                   }
                   onGoToAIChat={() => setTenantTab('chat')}

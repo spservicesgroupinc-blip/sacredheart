@@ -25,10 +25,10 @@ interface TenantFormsViewProps {
 type ActiveFormTab = 'inspection' | 'vacate' | 'application';
 
 const DEFAULT_ROOMS: RoomCondition[] = [
-  {room: 'Kitchen', condition: 'Good', notes: ''},
-  {room: 'Living Room', condition: 'Good', notes: ''},
-  {room: 'Primary Bedroom', condition: 'Good', notes: ''},
-  {room: 'Bathroom', condition: 'Good', notes: ''},
+  {room: 'Kitchen', condition: 'Not checked', notes: ''},
+  {room: 'Living Room', condition: 'Not checked', notes: ''},
+  {room: 'Primary Bedroom', condition: 'Not checked', notes: ''},
+  {room: 'Bathroom', condition: 'Not checked', notes: ''},
 ];
 
 const fileLabelClass =
@@ -62,7 +62,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   // 1. Move-In / Move-Out Checklist state
   const [inspectionType, setInspectionType] = useState<'Move-In' | 'Move-Out'>('Move-In');
   const [rooms, setRooms] = useState<RoomCondition[]>(DEFAULT_ROOMS);
-  const [signature, setSignature] = useState(lease.tenant_name);
+  const [signature, setSignature] = useState('');
   const [inspectionFeedback, setInspectionFeedback] = useState('');
   const [inspectionError, setInspectionError] = useState('');
   const [photosLoading, setPhotosLoading] = useState(0);
@@ -82,7 +82,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   const [appPhone, setAppPhone] = useState('');
   const [appEmployer, setAppEmployer] = useState('');
   const [appIncome, setAppIncome] = useState('');
-  const [appMoveIn, setAppMoveIn] = useState('2027-01-15');
+  const [appMoveIn, setAppMoveIn] = useState('');
   const [appDocName, setAppDocName] = useState('');
   const [appError, setAppError] = useState('');
   const [appFeedback, setAppFeedback] = useState('');
@@ -122,6 +122,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       `${inspectionType} Condition Checklist saved to the owner’s view. No message was sent.`,
     );
     setRooms(DEFAULT_ROOMS);
+    setSignature('');
   };
 
   const handleVacateSubmit = (e: React.FormEvent) => {
@@ -137,7 +138,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       tenant_name: lease.tenant_name,
       planned_move_out_date: moveOutDate,
       forwarding_address: forwardingAddress.trim(),
-      reason: vacateReason.trim() || 'End of lease term',
+      reason: vacateReason.trim(),
     });
     setVacateError('');
     setVacateFeedback(
@@ -160,11 +161,11 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       unit_id: appUnitId,
       applicant_name: appName.trim(),
       email: appEmail.trim(),
-      phone: appPhone.trim() || '(512) 555-0100',
+      phone: appPhone.trim(),
       monthly_income: numericIncome,
-      employer: appEmployer.trim() || 'Self-employed',
+      employer: appEmployer.trim(),
       desired_move_in: appMoveIn,
-      document_name: appDocName || 'income_verification.pdf',
+      document_name: appDocName,
       document_preview_url: '',
     });
     setAppError('');
@@ -175,6 +176,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     setAppEmployer('');
     setAppIncome('');
     setAppDocName('');
+    setAppMoveIn('');
   };
 
   return (
@@ -537,6 +539,9 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
                     onChange={(e) => setAppDocName(e.target.files?.[0]?.name ?? '')}
                   />
                 </label>
+                <p className="mt-1 text-meta text-subtext">
+                  Only the file name is saved for now, not the file.
+                </p>
               </div>
             </div>
 

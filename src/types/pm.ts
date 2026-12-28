@@ -75,7 +75,17 @@ export interface Vendor {
 
 export type NoticeType = 'Reminder' | 'Late' | 'Pay or Quit' | 'Renewal' | 'Entry Notice';
 export type NoticeDeliveryMethod = 'Email' | 'Door Posted';
-export type NoticeStatus = 'Sent' | 'Ready to Post' | 'Draft';
+/**
+ * 'Sent' only ever comes from the Google Sheet, whose script really emails.
+ * The app itself sends nothing: the owner marks a notice, or it is still to be sent.
+ */
+export type NoticeStatus =
+  | 'Sent'
+  | 'Marked as sent'
+  | 'Marked as posted'
+  | 'Not sent yet'
+  | 'Ready to Post'
+  | 'Draft';
 
 export interface NoticeLogEntry {
   notice_id: string;
@@ -104,7 +114,7 @@ export interface RentalApplication {
 
 export interface RoomCondition {
   room: string;
-  condition: 'Good' | 'Fair' | 'Needs Repair';
+  condition: 'Good' | 'Fair' | 'Needs Repair' | 'Not checked';
   notes: string;
   photo_data_url?: string;
 }
