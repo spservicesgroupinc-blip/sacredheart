@@ -1,0 +1,284 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Option 3, Focus: Sacred Heart Apartments</title><meta name="description" content="Design option 3 for Sacred Heart Apartments: a compact, precise shell with a near-black rail, hairline tables and a teal signal color."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap"><style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom, Focus (near-black rail, hairline surfaces, teal signal) · scope: app · screens: rent, repairs, units · states: loading, empty, error listed in handoff · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, compact tables are a category look, so the collected meter and the queue cards carry the app's own numbers */
+/* Hallmark · answered F4 · ticket primaries are per-item actions; the topbar holds the one global primary */
+/* Hallmark · dismissed 41 · the near-black rail never takes --ink, its text is --on-side and --on-side-2 */
+/* Hallmark · dismissed F5 · the notification badge is a number on a pill, not an icon in a coin */
+:root{
+  --font:"Inter",system-ui,"Segoe UI",sans-serif;--display:"Inter Tight",var(--font);
+  --space-3xs:2px;--space-2xs:4px;--space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;
+  --side:216px;--top-h:48px;
+  --dur-micro:100ms;--dur-short:180ms;--ease-out:cubic-bezier(.22,1,.36,1);
+  --paper:oklch(0.975 0.004 240);--card:oklch(0.999 0.002 240);--well:oklch(0.952 0.006 240);
+  --ink:oklch(0.22 0.015 255);--ink-2:oklch(0.4 0.018 253);--muted:oklch(0.52 0.016 253);--rule:oklch(0.915 0.006 242);--edge:oklch(0.87 0.01 245);
+  --side-bg:oklch(0.185 0.012 258);--side-2:oklch(0.26 0.018 258);--on-side:oklch(0.95 0.006 250);--on-side-2:oklch(0.68 0.02 253);
+  --brand:oklch(0.48 0.11 200);--brand-hover:oklch(0.43 0.11 200);--on-brand:oklch(0.99 0.003 200);--brand-soft:color-mix(in oklab,var(--brand) 10%,var(--card));
+  --good:oklch(0.44 0.12 155);--good-soft:color-mix(in oklab,var(--good) 11%,var(--card));
+  --warn:oklch(0.45 0.11 62);--warn-soft:color-mix(in oklab,oklch(0.75 0.13 70) 26%,var(--card));
+  --danger:oklch(0.5 0.19 27);--danger-soft:color-mix(in oklab,var(--danger) 8%,var(--card));
+  --focus:oklch(0.5 0.12 200);--focus-side:oklch(0.88 0.08 200);
+  --ink-hover:oklch(0.32 0.015 255);
+  --ava-2-bg:color-mix(in oklab,oklch(0.62 0.12 65) 16%,var(--card));--ava-2-ink:oklch(0.45 0.11 65);
+  --ava-3-bg:color-mix(in oklab,oklch(0.62 0.13 150) 16%,var(--card));--ava-3-ink:oklch(0.42 0.11 150);
+  --ava-4-bg:color-mix(in oklab,oklch(0.55 0.13 320) 15%,var(--card));--ava-4-ink:oklch(0.42 0.11 320);
+  --shadow-float:0 4px 16px oklch(0.2 0.02 255 / 0.25);
+  --r-card:8px;--r-control:6px;--r-chip:999px;
+}
+*{box-sizing:border-box;margin:0}html,body{overflow-x:clip}
+html{scrollbar-color:var(--edge) transparent;-webkit-text-size-adjust:100%}
+body{font-family:var(--font);font-size:16px;line-height:1.5;color:var(--ink);background:var(--paper);caret-color:var(--brand)}
+::selection{background:var(--brand);color:var(--on-brand)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:left}
+a{color:var(--brand)}ul{list-style:none;padding:0}
+h1,h2,h3{text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+h2{font-family:var(--display);font-size:16px;font-weight:600;letter-spacing:-.015em}
+h3{font-size:15px;font-weight:600;letter-spacing:-.01em}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.side :focus-visible{outline-color:var(--focus-side)}
+:focus:not(:focus-visible){outline:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.skip{position:absolute;left:var(--space-sm);top:-48px;z-index:50;padding:var(--space-xs) var(--space-md);background:var(--ink);color:var(--card);border-radius:var(--r-control)}
+.skip:focus-visible{top:var(--space-sm)}
+.app{display:block;min-height:100dvh}
+.side{background:var(--side-bg);color:var(--on-side);position:fixed;inset:0 auto 0 0;width:var(--side);overflow-y:auto;padding:var(--space-sm);display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:var(--space-xs);padding:var(--space-2xs) var(--space-xs) var(--space-md);font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand .pulse{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--brand)}
+.brand span{font-size:11px;color:var(--on-side-2);font-family:var(--font);font-weight:400;display:block;margin-top:1px}
+.group{font-size:11px;color:var(--on-side-2);padding:var(--space-md) var(--space-xs) var(--space-2xs)}
+.side nav ul{display:grid;gap:1px}
+.navlink{display:flex;align-items:center;gap:var(--space-xs);width:100%;min-height:30px;padding:0 var(--space-xs);border-radius:var(--r-control);color:var(--on-side-2);font-size:13.5px;font-weight:500}
+.navlink svg{flex-shrink:0;opacity:.8}
+.navlink:hover{background:var(--side-2);color:var(--on-side)}
+.navlink[aria-selected="true"]{background:var(--side-2);color:var(--on-side)}
+.navlink[aria-selected="true"] svg{opacity:1;color:var(--brand)}
+.count{margin-left:auto;font-size:11px;font-weight:600;color:var(--on-side-2);font-variant-numeric:tabular-nums}
+.navlink[aria-selected="true"] .count{color:var(--brand)}
+.navlink[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.side .foot{margin-top:auto;padding:var(--space-xs);border-top:1px solid var(--side-2);display:grid;gap:var(--space-xs)}
+.demo{font-size:11.5px;line-height:1.45;color:var(--on-side-2)}
+.frame{margin-left:var(--side);display:flex;flex-direction:column;min-width:0}
+.top{position:sticky;top:0;z-index:20;height:var(--top-h);background:color-mix(in oklab,var(--card) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:var(--space-sm);padding:0 var(--space-md)}
+.kbd{display:inline-flex;align-items:center;gap:var(--space-2xs);min-height:30px;padding:0 var(--space-sm);border:1px solid var(--edge);border-radius:var(--r-control);color:var(--muted);font-size:13px;background:var(--card);white-space:nowrap}
+.kbd:hover{color:var(--ink);border-color:var(--edge)}
+.kbd kbd{font-family:var(--font);font-size:11px;color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:0 var(--space-2xs);line-height:1.5}
+.top .spacer{flex:1}
+.crumbs{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r-control);color:var(--ink-2);position:relative}
+.iconbtn:hover{background:var(--well);color:var(--ink)}
+.iconbtn .dot{position:absolute;top:3px;right:3px;min-width:13px;height:13px;padding:0 var(--space-3xs);border-radius:var(--r-chip);background:var(--danger);color:var(--card);font-size:9px;font-weight:700;line-height:13px;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2xs);min-height:30px;padding:0 var(--space-sm);border-radius:var(--r-control);background:var(--ink);color:var(--card);font-size:13px;font-weight:600;white-space:nowrap;transition:background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
+.btn:hover{background:var(--ink-hover)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn.accent{background:var(--brand);color:var(--on-brand)}
+.btn.accent:hover{background:var(--brand-hover)}
+.btn.quiet{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+.btn.quiet:hover{background:var(--well)}
+main{padding:var(--space-md) var(--space-lg) var(--space-2xl);max-width:1160px;width:100%;margin:0 auto}
+.view{animation:view-in var(--dur-short) var(--ease-out)}
+@keyframes view-in{from{opacity:0;transform:translateY(5px)}}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-md);flex-wrap:wrap;margin-bottom:var(--space-sm)}
+.head p{color:var(--muted);font-size:13.5px;margin-top:var(--space-3xs)}
+/* Meter panel, the signature */
+.meter-panel{background:var(--card);border:1px solid var(--rule);border-radius:var(--r-card);padding:var(--space-md) var(--space-lg);margin-bottom:var(--space-md);display:flex;flex-wrap:wrap;gap:var(--space-md) var(--space-lg);align-items:center}
+.meter-panel .fig{min-width:0}
+.meter-panel dt{font-size:12.5px;color:var(--muted)}
+.meter-panel b{display:block;font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+.meter-panel b.hot{color:var(--danger)}
+.meter-panel .mid{flex:1 1 240px;min-width:0}
+.meter{height:6px;border-radius:999px;background:var(--well);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--brand)}
+.meter-note{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:var(--space-2xs);font-variant-numeric:tabular-nums}
+.alert{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);background:var(--danger-soft);border:1px solid color-mix(in oklab,var(--danger) 30%,transparent);border-radius:var(--r-card);padding:var(--space-xs) var(--space-md);margin-bottom:var(--space-md)}
+.alert b{font-size:13.5px;color:var(--danger)}
+.alert p{font-size:13px;color:var(--ink-2);flex:1 1 260px;min-width:0}
+.chip{display:inline-flex;align-items:center;min-height:20px;padding:0 var(--space-xs);border-radius:var(--r-chip);font-size:11.5px;font-weight:600;background:var(--well);color:var(--ink-2);white-space:nowrap}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.late{background:var(--danger-soft);color:var(--danger)}
+.chip.part{background:var(--warn-soft);color:var(--warn)}
+.chip.solid{background:var(--danger);color:var(--card)}
+.chip.brand{background:var(--brand-soft);color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:var(--space-2xs) var(--space-sm);border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:var(--space-xs) var(--space-sm);border-bottom:1px solid var(--rule);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--well)}
+.tenant{display:flex;align-items:center;gap:var(--space-xs);min-width:0}
+.pava{width:26px;height:26px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;font-size:10.5px;font-weight:600;background:var(--brand-soft);color:var(--brand)}
+.pava.t2{background:var(--ava-2-bg);color:var(--ava-2-ink)}
+.pava.t3{background:var(--ava-3-bg);color:var(--ava-3-ink)}
+.pava.t4{background:var(--ava-4-bg);color:var(--ava-4-ink)}
+.pava.empty{background:var(--well);color:var(--muted)}
+.tenant b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tenant span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+td.num .owed{color:var(--danger);font-weight:600}
+td .sub{display:block;font-size:11.5px;color:var(--muted)}
+.door{font-family:var(--display);font-weight:600;font-size:14px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.link{font-size:13px;font-weight:600;color:var(--brand);white-space:nowrap;border-radius:var(--space-2xs)}
+.link:hover{text-decoration:underline}
+.prop-band{display:flex;align-items:baseline;gap:var(--space-md);padding:var(--space-md) var(--space-sm) var(--space-2xs)}
+.prop-band h2{font-size:13px}
+.prop-band span{font-size:12px;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:var(--r-card)}
+.panel-head{display:flex;align-items:center;gap:var(--space-sm);padding:var(--space-xs) var(--space-sm);border-bottom:1px solid var(--rule)}
+.panel-head h2{font-size:13px}
+.panel-head .right{margin-left:auto;font-size:12px;color:var(--muted)}
+/* Repairs */
+.queue{margin-bottom:var(--space-sm)}
+.ticket{padding:var(--space-sm) var(--space-md)}
+.ticket-top{display:flex;align-items:center;gap:var(--space-xs);margin-bottom:var(--space-2xs)}
+.ticket-top time{margin-left:auto;font-size:12px;color:var(--muted)}
+.ticket h3{display:inline;margin-right:var(--space-2xs)}
+.ticket .where{font-size:12.5px;color:var(--muted);margin:var(--space-2xs) 0 var(--space-sm)}
+.ticket .act{display:flex;flex-wrap:wrap;gap:var(--space-2xs);align-items:center;border-top:1px solid var(--rule);padding-top:var(--space-xs)}
+.steps{display:inline-flex;gap:0;margin-left:auto}
+.steps span{font-size:11.5px;padding:0 var(--space-xs);color:var(--muted);border-left:2px solid var(--rule)}
+.steps span:first-child{border-left:0;padding-left:0}
+.steps span.done{color:var(--ink);font-weight:600}
+.steps span.now{color:var(--brand);font-weight:600}
+.fixed-line{font-size:12.5px;color:var(--muted);padding:var(--space-xs) var(--space-2xs)}
+/* Units */
+.toolbar{display:flex;flex-wrap:wrap;gap:var(--space-2xs);align-items:center;margin:var(--space-md) 0}
+.seg{display:flex;background:var(--card);border:1px solid var(--edge);border-radius:var(--r-control);padding:var(--space-3xs)}
+.seg button{min-height:26px;padding:0 var(--space-xs);border-radius:4px;font-size:12.5px;font-weight:500;color:var(--muted)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card);font-weight:600}
+/* Chooser */
+.chooser{position:fixed;right:var(--space-md);bottom:var(--space-md);z-index:40;display:flex;gap:var(--space-2xs);background:var(--ink);color:var(--card);border-radius:var(--r-chip);padding:var(--space-2xs);box-shadow:var(--shadow-float)}
+.chooser a{color:var(--on-side-2);font-size:13px;font-weight:500;padding:var(--space-2xs) var(--space-sm);border-radius:var(--r-chip);text-decoration:none}
+.chooser a[aria-current]{background:var(--brand);color:var(--on-brand)}
+.shot .chooser{display:none}
+/* Phone */
+.bottom{display:none}
+@media (max-width:767px){
+  .app{display:block}
+  .side{display:none}
+  .frame{margin-left:0}
+  .top{padding:0 var(--space-sm)}
+  .crumbs{display:none}
+  main{padding:var(--space-sm) var(--space-sm) calc(var(--space-2xl) + var(--space-xs) + env(safe-area-inset-bottom))}
+  .meter-panel{padding:var(--space-md)}
+  .table-wrap{overflow-x:auto}
+  table{min-width:560px}
+  .btn{min-height:44px;padding:0 var(--space-md)}
+  .alert{position:sticky;top:var(--top-h);z-index:10}
+  .bottom{display:flex;position:fixed;inset:auto 0 0;z-index:30;background:var(--side-bg);padding-bottom:env(safe-area-inset-bottom)}
+  .bottom button{flex:1;display:grid;justify-items:center;gap:var(--space-3xs);min-height:52px;padding:var(--space-2xs) 0;color:var(--on-side-2);font-size:10px;font-weight:500}
+  .bottom button[aria-selected="true"]{color:var(--on-brand)}
+  .bottom .count{font-size:10px}
+}
+</style></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+<aside class="side">
+  <p class="brand"><span class="pulse" aria-hidden="true"></span><span style="min-width:0"><span style="display:block;overflow:hidden;text-overflow:ellipsis">Sacred Heart</span><span>Apartments</span></span></p>
+  <p class="group">Money</p>
+  <nav aria-label="Main"><ul>
+    <li><button class="navlink" type="button" data-tab="rent" aria-selected="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Rent<span class="count">1</span></button></li>
+    <li><button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg>Ledger</button></li>
+  </ul></nav>
+  <p class="group">Work</p>
+  <nav aria-label="Work"><ul>
+    <li><button class="navlink" type="button" data-tab="repairs" aria-selected="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6 7.4 20l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4Z"/></svg>Repairs<span class="count">3</span></button></li>
+  </ul></nav>
+  <p class="group">Properties</p>
+  <nav aria-label="Properties"><ul>
+    <li><button class="navlink" type="button" data-tab="units" aria-selected="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg>Units</button></li>
+    <li><button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"/></svg>Documents</button></li>
+  </ul></nav>
+  <div class="foot">
+    <p class="demo">Demo with sample tenants. No real email or payments.</p>
+    <button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1">Tenant view</button>
+  </div>
+</aside>
+<div class="frame">
+<header class="top">
+  <span class="crumbs">Sacred Heart</span>
+  <span class="spacer"></span>
+  <button class="kbd" type="button" aria-label="Search tenants and units"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search tenants and units<kbd>/</kbd></button>
+  <span class="spacer"></span>
+  <button class="iconbtn" type="button" aria-label="Notifications, 1 waiting"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0"/></svg><span class="dot" aria-hidden="true">1</span></button>
+  <button class="btn accent" type="button">Record a payment</button>
+</header>
+<main id="main">
+  <!-- RENT -->
+  <section class="view" data-view="rent" aria-labelledby="h-rent">
+    <div class="head"><div><h1 id="h-rent">Rent</h1><p>December 2026</p></div><button class="btn quiet" type="button">Export</button></div>
+    <dl class="meter-panel">
+      <div class="fig"><dt>Collected</dt><dd><b>$4,800</b></dd></div>
+      <div class="mid"><dd><div class="meter" role="img" aria-label="65 percent of $7,350 collected"><i style="width:65%"></i></div><div class="meter-note"><span>65% of $7,350 due</span><span>$2,550 left</span></div></dd></div>
+      <div class="fig"><dt>Overdue</dt><dd><b class="hot">$2,625</b></dd></div>
+      <div class="fig"><dt>Paid in full</dt><dd><b>2 of 4</b></dd></div>
+    </dl>
+    <div class="alert">
+      <b>Emergency repair</b>
+      <p>Marcus Vance, Unit 102, today 10:47 AM. The light switch zapped him.</p>
+      <button class="btn quiet" type="button">Open repairs</button>
+    </div>
+    <section class="panel" aria-label="Rent roll">
+      <div class="panel-head"><h2>Rent roll</h2><span class="right">December rent for 4 leased units</span></div>
+      <div id="roll"></div>
+    </section>
+  </section>
+  <!-- REPAIRS -->
+  <section class="view" data-view="repairs" aria-labelledby="h-repairs" hidden>
+    <div class="head"><div><h1 id="h-repairs">Repairs</h1><p>3 open, 1 needs your approval</p></div></div>
+    <div id="tickets"></div>
+    <p class="fixed-line">Rekeyed front lock after move out, Unit 203, fixed Nov 12.</p>
+  </section>
+  <!-- UNITS -->
+  <section class="view" data-view="units" aria-labelledby="h-units" hidden>
+    <div class="head"><div><h1 id="h-units">Units and tenants</h1><p>2 properties, 5 units</p></div><button class="btn quiet" type="button">Export</button></div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Filter units"><button type="button" aria-pressed="true">All 5</button><button type="button" aria-pressed="false">Leased 4</button><button type="button" aria-pressed="false">Vacant 1</button></div>
+    </div>
+    <div id="unitlist"></div>
+  </section>
+</main>
+<nav class="bottom" aria-label="Main, phone">
+  <button type="button" data-tab="rent" aria-selected="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Rent</button>
+  <button type="button" data-tab="repairs" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6 7.4 20l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4Z"/></svg>Repairs<span class="count">3</span></button>
+  <button type="button" data-tab="units" aria-selected="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-5h6v5"/></svg>Units</button>
+  <button type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5 8-5s6.5 1 8 5"/></svg>Tenant</button>
+</nav>
+</div>
+</div>
+<nav class="chooser" aria-label="Design options"><a href="option-1.html">1 Studio</a><a href="option-2.html">2 Operations</a><a href="option-3.html" aria-current="page">3 Focus</a></nav>
+<script src="data.js"></script><script>
+const chips={paid:'good',overdue:'late',partial:'part',vacant:''};
+const label=u=>u.vacant?'Vacant':u.fee?'Overdue':u.dec>=u.rent?'Paid':u.dec>0?'Partial':'Overdue';
+const tint=['','t2','t3','t4'];let i=0;
+document.getElementById('roll').innerHTML=SH.properties.map(p=>`<div class="prop-band"><h2>${p.name}</h2><span>${p.address}</span></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Tenant</th><th scope="col">Status</th><th scope="col" style="text-align:right">Rent</th><th scope="col" style="text-align:right">Balance</th><th scope="col">Last paid</th><th scope="col"></th></tr></thead><tbody>
+${p.units.map(u=>{const o=owes(u),l=label(u);i++;return `<tr>
+<td><span class="tenant">${u.vacant?'<span class="pava empty" aria-hidden="true"></span>':`<span class="pava ${tint[i%4]}" aria-hidden="true">${u.tenant.split(' ').map(w=>w[0]).join('')}</span>`}<span style="min-width:0"><b>${u.vacant?'Vacant':u.tenant}</b><span>Unit ${u.unit}</span></span></span></td>
+<td><span class="chip ${chips[l]}">${l}</span></td>
+<td class="num">${usd(u.rent)}</td>
+<td class="num">${u.vacant?'':(o?'<span class="owed">'+usd(o)+'</span>':'$0')}</td>
+<td>${u.vacant?'<span class="sub">Ready to lease</span>':u.lastPay}</td>
+<td><button class="link" type="button">${u.vacant?'View unit':o?'Log payment':'Open'}</button></td></tr>`}).join('')}
+</tbody></table></div>`).join('');
+const levelChip={Emergency:'solid','In progress':'brand','Approval needed':'part'};
+document.getElementById('tickets').innerHTML=SH.repairs.map(r=>`
+<article class="panel queue ticket"><div class="ticket-top"><span class="chip ${levelChip[r.level]}">${r.level}</span><time>${r.at}</time></div>
+<h2>${r.title}</h2><span class="chip">${r.tenant}, Unit ${r.unit}</span>
+<p class="where">${r.place}</p>
+<div class="act">${r.state==='Received'?`<button class="btn" type="button">${r.level==='Approval needed'?'Approve $'+r.est+' estimate':'I’m on it'}</button><button class="btn quiet" type="button">Mark scheduled</button>`:`<button class="btn" type="button">Mark fixed</button><button class="btn quiet" type="button">Add a note</button>`}
+<a class="link" href="tel:${r.phone.replace(/[^0-9]/g,'')}">Call ${r.tenant.split(' ')[0]}</a>
+<div class="steps" role="img" aria-label="Status: ${r.state}"><span class="${r.state==='Received'?'now':'done'}">Received</span><span class="${r.state==='Scheduled'?'now':''}">Scheduled</span><span>Fixed</span></div></div></article>`).join('');
+document.getElementById('unitlist').innerHTML=SH.properties.map(p=>`<section class="panel" style="margin-bottom:var(--space-sm)"><div class="panel-head"><h2>${p.name}</h2><span class="right">${p.address}</span></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Unit</th><th scope="col">Tenant</th><th scope="col">Lease ends</th><th scope="col" style="text-align:right">Rent</th><th scope="col"></th></tr></thead><tbody>
+${p.units.map(u=>`<tr><td><span class="door">${u.unit}</span></td><td>${u.vacant?'<span class="chip">Vacant</span>':u.tenant}</td><td>${u.vacant?'Ready to lease':u.leaseEnd}</td><td class="num">${usd(u.rent)}</td><td><button class="link" type="button">Open</button></td></tr>`).join('')}
+</tbody></table></div></section>`).join('');
+const lists=[...document.querySelectorAll('nav [data-tab]')].filter(b=>b.dataset.tab!=='none');
+function show(id){lists.forEach(t=>{const on=t.dataset.tab===id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
+document.querySelectorAll('.view').forEach(v=>v.hidden=v.dataset.view!==id);}
+lists.forEach(t=>t.addEventListener('click',()=>show(t.dataset.tab)));
+document.querySelectorAll('aside nav, .bottom').forEach(g=>{
+  g.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const items=[...g.querySelectorAll('[data-tab]')].filter(b=>b.dataset.tab!=='none');const cur=items.indexOf(document.activeElement);
+    if(cur<0)return;e.preventDefault();const next=items[(cur+(e.key==='ArrowRight'?1:items.length-1))%items.length];
+    next.focus();show(next.dataset.tab);});});
+</script></body></html>

@@ -1,0 +1,314 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Option 1, Studio: Sacred Heart Apartments</title><meta name="description" content="Design option 1 for Sacred Heart Apartments: a friendly, airy product shell with a navy sidebar, white cards and blue primary actions."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"><style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom, Studio (navy shell, white cards, blue primary) · scope: app · screens: rent, repairs, units · states: loading, empty, error listed in handoff · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: V, the feed rows echo the reference too closely, so the decision card and door tiles carry the app's own job */
+/* Hallmark · answered F4 · the decision card and the topbar share one filled recipe on purpose: one is today's job, one is the standing action */
+/* Hallmark · dismissed 41 · the navy rail never takes --ink, its text is --on-side and --on-side-2 */
+/* Hallmark · dismissed F5 · the notification badge is a number on a pill, not an icon in a coin */
+/* Hallmark · dismissed F7 · the floating option switcher is a control, so its pill is earned */
+:root{
+  --font:"Inter",system-ui,"Segoe UI",sans-serif;
+  --space-3xs:2px;--space-2xs:4px;--space-xs:8px;--space-sm:12px;--space-md:16px;--space-lg:24px;--space-xl:40px;--space-2xl:64px;
+  --side:248px;--top-h:60px;
+  --dur-micro:120ms;--dur-short:220ms;--ease-out:cubic-bezier(.22,1,.36,1);
+  --paper:oklch(0.972 0.005 260);--card:oklch(0.998 0.002 260);--well:oklch(0.958 0.007 260);
+  --ink:oklch(0.24 0.025 265);--ink-2:oklch(0.42 0.02 262);--muted:oklch(0.53 0.018 262);--rule:oklch(0.912 0.008 260);--edge:oklch(0.86 0.012 262);
+  --side-bg:oklch(0.235 0.035 264);--side-2:oklch(0.30 0.042 264);--on-side:oklch(0.955 0.008 260);--on-side-2:oklch(0.72 0.03 262);
+  --brand:oklch(0.47 0.17 262);--brand-hover:oklch(0.42 0.17 262);--on-brand:oklch(0.99 0.005 260);--brand-soft:color-mix(in oklab,var(--brand) 9%,var(--card));--brand-line:color-mix(in oklab,var(--brand) 28%,transparent);
+  --good:oklch(0.45 0.12 155);--good-soft:color-mix(in oklab,var(--good) 11%,var(--card));
+  --warn:oklch(0.44 0.11 62);--warn-soft:color-mix(in oklab,oklch(0.75 0.13 70) 26%,var(--card));
+  --danger:oklch(0.5 0.19 27);--danger-hover:oklch(0.45 0.19 27);--danger-soft:color-mix(in oklab,var(--danger) 8%,var(--card));
+  --focus:oklch(0.5 0.16 262);--focus-side:oklch(0.9 0.06 262);
+  --ava-2-bg:color-mix(in oklab,oklch(0.62 0.12 65) 16%,var(--card));--ava-2-ink:oklch(0.45 0.11 65);
+  --ava-3-bg:color-mix(in oklab,oklch(0.62 0.13 150) 16%,var(--card));--ava-3-ink:oklch(0.42 0.11 150);
+  --ava-4-bg:color-mix(in oklab,oklch(0.55 0.13 320) 15%,var(--card));--ava-4-ink:oklch(0.42 0.11 320);
+  --veil:oklch(1 0 0 / 0.22);
+  --shadow-card:0 2px 6px oklch(0.3 0.03 265 / 0.07);--shadow-float:0 4px 16px oklch(0.2 0.02 265 / 0.25);
+  --r-card:12px;--r-control:8px;--r-chip:999px;--r-tile:10px;
+}
+*{box-sizing:border-box;margin:0}html,body{overflow-x:clip}
+html{scrollbar-color:var(--edge) transparent;-webkit-text-size-adjust:100%}
+body{font-family:var(--font);font-size:16px;line-height:1.5;color:var(--ink);background:var(--paper);caret-color:var(--brand)}
+::selection{background:var(--brand);color:var(--on-brand)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:left}
+a{color:var(--brand)}ul{list-style:none;padding:0}
+h1,h2,h3{text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+h2{font-size:19px;font-weight:600;letter-spacing:-.015em}
+h3{font-size:16px;font-weight:600}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.side :focus-visible{outline-color:var(--focus-side)}
+:focus:not(:focus-visible){outline:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.skip{position:absolute;left:var(--space-sm);top:-48px;z-index:50;padding:var(--space-xs) var(--space-md);background:var(--ink);color:var(--card);border-radius:var(--r-control)}
+.skip:focus-visible{top:var(--space-sm)}
+.app{display:block;min-height:100dvh}
+/* Sidebar */
+.side{background:var(--side-bg);color:var(--on-side);position:fixed;inset:0 auto 0 0;width:var(--side);overflow-y:auto;padding:var(--space-md) var(--space-sm);display:flex;flex-direction:column;gap:var(--space-xs)}
+.brand{display:flex;gap:var(--space-sm);align-items:center;padding:var(--space-xs) var(--space-sm) var(--space-md)}
+.mark{width:34px;height:34px;flex-shrink:0;display:grid;place-items:center;background:var(--brand);color:var(--on-brand);border-radius:var(--r-tile);font-size:14px;font-weight:700;letter-spacing:-.02em}
+.brand b{display:block;font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.brand span{display:block;font-size:12px;color:var(--on-side-2);margin-top:1px}
+.group{font-size:12px;color:var(--on-side-2);padding:var(--space-md) var(--space-sm) var(--space-2xs)}
+.side nav ul{display:grid;gap:var(--space-3xs)}
+.navlink{display:flex;align-items:center;gap:var(--space-sm);width:100%;min-height:36px;padding:0 var(--space-sm);border-radius:var(--r-control);color:var(--on-side-2);font-size:14.5px;font-weight:500}
+.navlink svg{flex-shrink:0;opacity:.85}
+.navlink:hover{background:var(--side-2);color:var(--on-side)}
+.navlink[aria-selected="true"]{background:var(--brand);color:var(--on-brand)}
+.navlink[aria-selected="true"] svg{opacity:1}
+.count{margin-left:auto;display:inline-flex;align-items:center;min-height:18px;padding:0 var(--space-xs);font-size:12px;font-weight:600;background:var(--side-2);color:var(--on-side);border-radius:var(--r-chip);text-align:center}
+.navlink[aria-selected="true"] .count{background:var(--veil);color:var(--on-brand)}
+.navlink[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.side .foot{margin-top:auto;padding:var(--space-sm);border-top:1px solid var(--side-2);display:grid;gap:var(--space-sm)}
+.who{display:flex;align-items:center;gap:var(--space-sm);font-size:14px;font-weight:500}
+.who .ava{background:var(--side-2);color:var(--on-side)}
+.demo{font-size:12.5px;line-height:1.45;color:var(--on-side-2)}
+/* Frame and topbar */
+.frame{margin-left:var(--side);display:flex;flex-direction:column;min-width:0}
+.top{position:sticky;top:0;z-index:20;height:var(--top-h);background:var(--card);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:var(--space-md);padding:0 var(--space-lg)}
+.search{display:flex;align-items:center;gap:var(--space-xs);flex:0 1 320px;min-width:0;height:36px;padding:0 var(--space-sm);background:var(--well);border:1px solid transparent;border-radius:var(--r-control);color:var(--muted)}
+.search:focus-within{background:var(--card);border-color:var(--edge)}
+.search svg{flex-shrink:0}
+.search input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:14.5px}
+.search input::placeholder{color:var(--muted)}
+.top .spacer{flex:1}
+.iconbtn{width:36px;height:36px;display:grid;place-items:center;border-radius:var(--r-control);color:var(--ink-2);position:relative}
+.iconbtn:hover{background:var(--well);color:var(--ink)}
+.iconbtn .dot{position:absolute;top:6px;right:6px;min-width:15px;height:15px;padding:0 var(--space-3xs);border-radius:var(--r-chip);background:var(--danger);color:var(--card);font-size:10px;font-weight:700;line-height:15px;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2xs);min-height:36px;padding:0 var(--space-md);border-radius:var(--r-control);background:var(--brand);color:var(--on-brand);font-size:14px;font-weight:600;white-space:nowrap;transition:background-color var(--dur-micro) var(--ease-out),transform var(--dur-micro) var(--ease-out)}
+.btn:hover{background:var(--brand-hover)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn.quiet{background:var(--card);color:var(--ink);border:1px solid var(--edge)}
+.btn.quiet:hover{background:var(--well)}
+.btn.danger-quiet{background:var(--danger-soft);color:var(--danger)}
+.btn.danger-quiet:hover{background:color-mix(in oklab,var(--danger) 14%,var(--card))}
+main{padding:var(--space-lg) var(--space-lg) var(--space-2xl);max-width:1120px;width:100%;margin:0 auto}
+.view{animation:view-in var(--dur-short) var(--ease-out)}
+@keyframes view-in{from{opacity:0;transform:translateY(6px)}}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-md);flex-wrap:wrap;margin-bottom:var(--space-lg)}
+.head p{color:var(--muted);font-size:14.5px;margin-top:var(--space-3xs)}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow-card);margin-bottom:var(--space-md)}
+.stats>div{padding:var(--space-md) var(--space-lg);border-left:1px solid var(--rule)}
+.stats>div:first-child{border-left:0}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats .n{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:var(--space-2xs);font-variant-numeric:tabular-nums}
+.stats .n.overdue{color:var(--danger)}
+.stats small{display:block;font-size:13px;color:var(--muted);margin-top:var(--space-3xs)}
+.track{height:6px;border-radius:4px;background:var(--well);margin-top:var(--space-sm);overflow:hidden}
+.track i{display:block;height:100%;border-radius:4px;background:var(--brand)}
+/* Cards and rows */
+.card{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:var(--space-lg)}
+.alert{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm) var(--space-md);border:1px solid color-mix(in oklab,var(--danger) 30%,transparent);background:var(--danger-soft);border-radius:var(--r-card);padding:var(--space-md) var(--space-lg);margin-bottom:var(--space-md)}
+.alert b{font-size:15px;color:var(--danger)}
+.alert p{font-size:14px;color:var(--ink-2);min-width:0;flex:1 1 260px}
+.alert .btn{margin-left:auto}
+.decision{display:flex;flex-wrap:wrap;gap:var(--space-md);align-items:center;margin-bottom:var(--space-md)}
+.decision .txt{flex:1 1 320px;min-width:0}
+.decision h2{margin-bottom:var(--space-3xs)}
+.decision p{font-size:14px;color:var(--ink-2)}
+.decision .act{display:flex;gap:var(--space-sm)}
+.prop{margin-top:var(--space-lg)}
+.prop-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-md);padding:0 var(--space-2xs) var(--space-sm)}
+.prop-head h2{font-size:15px}
+.prop-head span{font-size:13px;color:var(--muted)}
+.rows{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:var(--space-2xs) var(--space-md)}
+.row{display:flex;align-items:center;gap:var(--space-md);min-height:64px;padding:var(--space-sm) var(--space-2xs);border-top:1px solid var(--rule)}
+.row:first-child{border-top:0}
+.ava{width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:600;background:var(--brand-soft);color:var(--brand)}
+.ava.t2{background:var(--ava-2-bg);color:var(--ava-2-ink)}
+.ava.t3{background:var(--ava-3-bg);color:var(--ava-3-ink)}
+.ava.t4{background:var(--ava-4-bg);color:var(--ava-4-ink)}
+.ava.empty{background:var(--well);color:var(--muted)}
+.door{width:44px;flex-shrink:0;text-align:center;font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.row .who-is{flex:1;min-width:0}
+.row .who-is b{display:block;font-size:15px;font-weight:600}
+.row .who-is span{display:block;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{flex-shrink:0;display:inline-flex;align-items:center;min-height:24px;padding:0 var(--space-xs);border-radius:var(--r-chip);font-size:12.5px;font-weight:600;background:var(--well);color:var(--ink-2)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.late{background:var(--danger-soft);color:var(--danger)}
+.chip.part{background:var(--warn-soft);color:var(--warn)}
+.chip.solid{background:var(--danger);color:var(--card)}
+.money{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+.money b{display:block;font-size:15px;font-weight:650}
+.money span{display:block;font-size:12.5px;color:var(--muted)}
+.money .late{color:var(--danger)}
+.row .act{flex-shrink:0}
+.link{font-size:14px;font-weight:600;color:var(--brand);border-radius:var(--space-2xs)}
+.link:hover{text-decoration:underline}
+/* Repairs */
+.pipeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow-card);margin-bottom:var(--space-md)}
+.pipeline>div{padding:var(--space-md) var(--space-lg);border-left:1px solid var(--rule)}
+.pipeline>div:first-child{border-left:0}
+.pipeline dt{font-size:13px;color:var(--muted)}
+.pipeline b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:var(--space-2xs);font-variant-numeric:tabular-nums}
+.ticket{background:var(--card);border-radius:var(--r-card);box-shadow:var(--shadow-card);padding:var(--space-lg);margin-bottom:var(--space-md)}
+.ticket-top{display:flex;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-sm)}
+.ticket-top time{margin-left:auto;font-size:13px;color:var(--muted)}
+.ticket h2{margin-bottom:var(--space-3xs)}
+.ticket .where{font-size:14px;color:var(--muted);margin-bottom:var(--space-md)}
+.steps{display:flex;gap:var(--space-sm);margin-bottom:var(--space-md)}
+.steps span{flex:1;font-size:12.5px;padding-top:var(--space-2xs);border-top:2px solid var(--rule);color:var(--muted)}
+.steps span.done{border-color:var(--brand);color:var(--ink);font-weight:600}
+.steps span.now{border-color:var(--brand);color:var(--brand);font-weight:600}
+.ticket .act{display:flex;flex-wrap:wrap;gap:var(--space-sm);align-items:center}.fixed-line{font-size:13.5px;color:var(--muted);padding:var(--space-sm) var(--space-2xs)}
+/* Units */
+.toolbar{display:flex;flex-wrap:wrap;gap:var(--space-sm);align-items:center;margin-bottom:var(--space-md)}
+.seg{display:flex;background:var(--card);border:1px solid var(--edge);border-radius:var(--r-control);padding:var(--space-3xs)}
+.seg button{min-height:30px;padding:0 var(--space-md);border-radius:6px;font-size:13.5px;font-weight:500;color:var(--muted)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card);font-weight:600}
+/* Chooser */
+.chooser{position:fixed;right:var(--space-md);bottom:var(--space-md);z-index:40;display:flex;gap:var(--space-2xs);background:var(--ink);color:var(--card);border-radius:var(--r-chip);padding:var(--space-2xs);box-shadow:var(--shadow-float)}
+.chooser a{color:var(--on-side-2);font-size:13px;font-weight:500;padding:var(--space-2xs) var(--space-sm);border-radius:var(--r-chip);text-decoration:none}
+.chooser a[aria-current]{background:var(--brand);color:var(--on-brand)}
+.shot .chooser{display:none}
+/* Phone */
+.bottom{display:none}
+@media (max-width:767px){
+  .app{display:block}
+  .side{display:none}
+  .frame{margin-left:0}
+  .top{padding:0 var(--space-md);gap:var(--space-sm)}
+  .search{flex:1 1 auto}
+  .top .btn{padding:0 var(--space-sm)}
+  main{padding:var(--space-md) var(--space-md) calc(72px + env(safe-area-inset-bottom))}
+  .stats{grid-template-columns:minmax(0,1fr)}
+  .stats>div{border-left:0;border-top:1px solid var(--rule);padding:var(--space-sm) var(--space-md)}
+  .stats>div:first-child{border-top:0}
+  .pipeline{grid-template-columns:minmax(0,1fr)}
+  .pipeline>div{border-left:0;border-top:1px solid var(--rule)}
+  .pipeline>div:first-child{border-top:0}
+  .rows{padding:0 var(--space-sm)}
+  .row{flex-wrap:wrap;row-gap:var(--space-xs);padding:var(--space-md) var(--space-2xs)}
+  .row .act{width:100%;display:flex;justify-content:flex-end}
+  .btn,.btn.quiet{min-height:44px}
+  .alert .btn{margin-left:0;width:100%;justify-content:center}
+  .decision .act{width:100%}
+  .decision .act .btn{flex:1;justify-content:center}
+  .bottom{display:flex;position:fixed;inset:auto 0 0;z-index:30;background:var(--side-bg);padding-bottom:env(safe-area-inset-bottom)}
+  .bottom button{flex:1;display:grid;justify-items:center;gap:var(--space-3xs);min-height:56px;padding:var(--space-2xs) 0;color:var(--on-side-2);font-size:11px;font-weight:500}
+  .bottom button[aria-selected="true"]{color:var(--on-brand)}
+  .bottom .count{min-width:16px;padding:0 var(--space-2xs);font-size:10.5px}
+}
+</style></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+<aside class="side">
+  <p class="brand"><span class="mark" aria-hidden="true">SH</span><span><b>Sacred Heart</b><span>Apartments</span></span></p>
+  <p class="group">Money</p>
+  <nav aria-label="Main"><ul>
+    <li><button class="navlink" type="button" data-tab="rent" aria-selected="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Rent</button></li>
+    <li><button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg>Ledger</button></li>
+  </ul></nav>
+  <p class="group">Work</p>
+  <nav aria-label="Work"><ul>
+    <li><button class="navlink" type="button" data-tab="repairs" aria-selected="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6 7.4 20l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4Z"/></svg>Repairs<span class="count">3</span></button></li>
+  </ul></nav>
+  <p class="group">Properties</p>
+  <nav aria-label="Properties"><ul>
+    <li><button class="navlink" type="button" data-tab="units" aria-selected="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-5h6v5M9 11h.01M15 11h.01"/></svg>Units</button></li>
+    <li><button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>Documents</button></li>
+  </ul></nav>
+  <div class="foot">
+    <p class="who"><span class="ava" aria-hidden="true">O</span>Owner account</p>
+    <p class="demo">Demo with sample tenants. No real email or payments.</p>
+    <button class="navlink" type="button" data-tab="none" aria-disabled="true" tabindex="-1">Tenant view</button>
+  </div>
+</aside>
+<div class="frame">
+<header class="top">
+  <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" aria-label="Search tenants and units" placeholder="Search tenants and units"></label>
+  <span class="spacer"></span>
+  <button class="iconbtn" type="button" aria-label="Notifications, 1 waiting"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0"/></svg><span class="dot" aria-hidden="true">1</span></button>
+  <button class="btn" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Record a payment</button>
+</header>
+<main id="main">
+  <!-- RENT -->
+  <section class="view" data-view="rent" aria-labelledby="h-rent">
+    <div class="head"><div><h1 id="h-rent">Rent</h1><p>December 2026</p></div></div>
+    <dl class="stats">
+      <div><dt>Collected</dt><dd><p class="n">$4,800</p><small>of $7,350 due</small><div class="track" role="img" aria-label="65 percent of December rent collected"><i style="width:65%"></i></div></dd></div>
+      <div><dt>Overdue</dt><dd><p class="n overdue">$2,625</p><small>2 tenants behind</small></dd></div>
+      <div><dt>Paid in full</dt><dd><p class="n">2 of 4</p><small>tenants so far</small></dd></div>
+    </dl>
+    <div class="alert">
+      <b>Emergency repair</b>
+      <p>Marcus Vance, Unit 102, today 10:47 AM. The light switch zapped him.</p>
+      <button class="btn danger-quiet" type="button">Open repairs</button>
+    </div>
+    <div class="card decision">
+      <span class="ava t2" aria-hidden="true">DB</span>
+      <div class="txt"><h2>Did Devon Brooks pay another way?</h2><p>Unit 202 still owes $700 for rent due Dec 1, 2026. No late fee is added until you answer.</p></div>
+      <div class="act"><button class="btn" type="button">Yes, record it</button><button class="btn quiet" type="button">No, they didn’t</button></div>
+    </div>
+    <div id="roll"></div>
+  </section>
+  <!-- REPAIRS -->
+  <section class="view" data-view="repairs" aria-labelledby="h-repairs" hidden>
+    <div class="head"><div><h1 id="h-repairs">Repairs</h1><p>3 open</p></div></div>
+    <dl class="pipeline">
+      <div><dt>Received</dt><dd><b>2</b></dd></div>
+      <div><dt>Scheduled</dt><dd><b>1</b></dd></div>
+      <div><dt>Fixed this month</dt><dd><b>1</b></dd></div>
+    </dl>
+    <div id="tickets"></div>
+    <p class="fixed-line">Rekeyed front lock after move out, Unit 203, fixed Nov 12.</p>
+  </section>
+  <!-- UNITS -->
+  <section class="view" data-view="units" aria-labelledby="h-units" hidden>
+    <div class="head"><div><h1 id="h-units">Units and tenants</h1><p>2 properties, 5 units</p></div><button class="btn quiet" type="button">Export</button></div>
+    <div class="toolbar">
+      <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" aria-label="Search units or tenants" placeholder="Search units or tenants"></label>
+      <div class="seg" role="group" aria-label="Filter units"><button type="button" aria-pressed="true">All 5</button><button type="button" aria-pressed="false">Leased 4</button><button type="button" aria-pressed="false">Vacant 1</button></div>
+    </div>
+    <div id="unitlist"></div>
+  </section>
+</main>
+<nav class="bottom" aria-label="Main, phone">
+  <button type="button" data-tab="rent" aria-selected="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></svg>Rent</button>
+  <button type="button" data-tab="repairs" aria-selected="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.4 5L4 16.6 7.4 20l5.1-5.1a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-2.4Z"/></svg>Repairs<span class="count">3</span></button>
+  <button type="button" data-tab="units" aria-selected="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-5h6v5"/></svg>Units</button>
+  <button type="button" data-tab="none" aria-disabled="true" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5 8-5s6.5 1 8 5"/></svg>Tenant</button>
+</nav>
+</div>
+</div>
+<nav class="chooser" aria-label="Design options"><a href="option-1.html" aria-current="page">1 Studio</a><a href="option-2.html">2 Operations</a><a href="option-3.html">3 Focus</a></nav>
+<script src="data.js"></script><script>
+const chips={paid:'good',overdue:'late',partial:'part',vacant:''};
+const label=u=>u.vacant?'Vacant':u.fee?'Overdue':u.dec>=u.rent?'Paid':u.dec>0?'Partial':'Overdue';
+const ava=(n,c)=>n?`<span class="ava ${c}" aria-hidden="true">${n.split(' ').map(w=>w[0]).join('')}</span>`:'<span class="ava empty" aria-hidden="true"></span>';
+const tint=['','t2','t3','t4'];
+let i=0;
+document.getElementById('roll').innerHTML=SH.properties.map(p=>`
+<section class="prop"><div class="prop-head"><h2>${p.name}</h2><span>${p.address}</span></div>
+<ul class="rows">${p.units.map(u=>{const t=chips[label(u)];const o=owes(u);i++;
+return `<li class="row">${u.vacant?'<span class="door" aria-hidden="true">'+u.unit+'</span>':ava(u.tenant,tint[i%4])}
+<span class="who-is"><b>${u.vacant?'Unit '+u.unit:u.tenant+', Unit '+u.unit}</b><span>${u.note}</span></span>
+<span class="chip ${t}">${u.vacant?'Vacant':o?'Owes '+usd(o):'Paid'}</span>
+<span class="money"><b class="${o&&u.fee?'late':''}">${u.vacant?usd(u.rent)+'/mo':o?usd(o):'-'}</b><span>${u.vacant?'asking rent':'last paid '+u.lastPay}</span></span>
+<span class="act"><button class="link" type="button">${u.vacant?'View unit':o?'Log payment':'Open'}</button></span></li>`}).join('')}</ul></section>`).join('');
+const levelChip={Emergency:'solid',Dispatched:'', 'In progress':'', 'Approval needed':'part'};
+document.getElementById('tickets').innerHTML=SH.repairs.map(r=>`
+<article class="ticket"><div class="ticket-top"><span class="chip ${levelChip[r.level]}">${r.level}</span><time>${r.at}</time></div>
+<h2>${r.title}</h2><p class="where">${r.tenant}, Unit ${r.unit}, ${r.place}</p>
+<div class="steps" role="img" aria-label="Status: ${r.state}"><span class="${r.state==='Received'?'now':'done'}">Received</span><span class="${r.state==='Scheduled'?'now':''}">Scheduled</span><span>Fixed</span></div>
+<div class="act">${r.state==='Received'?`<button class="btn" type="button">${r.level==='Approval needed'?'Approve $'+r.est:'I’m on it'}</button><button class="btn quiet" type="button">Mark scheduled</button>`:`<button class="btn" type="button">Mark fixed</button><button class="btn quiet" type="button">Add a note</button>`}
+<a class="link" href="tel:${r.phone.replace(/[^0-9]/g,'')}">Call ${r.tenant.split(' ')[0]}</a></div></article>`).join('');
+document.getElementById('unitlist').innerHTML=SH.properties.map(p=>`
+<section class="prop"><div class="prop-head"><h2>${p.name}</h2><span>${p.address}</span></div>
+<ul class="rows">${p.units.map(u=>`<li class="row"><span class="door" aria-hidden="true">${u.unit}</span>
+<span class="who-is"><b>${u.vacant?'Vacant':u.tenant}</b><span>${u.vacant?'Ready to lease':'Lease ends '+u.leaseEnd}</span></span>
+<span class="chip ${chips[label(u)]}">${u.vacant?'Vacant':label(u)==='Paid'?'Leased':'Leased, rent due'}</span>
+<span class="money"><b>${usd(u.rent)}</b><span>monthly rent</span></span>
+<span class="act"><button class="link" type="button">Open</button></span></li>`).join('')}</ul></section>`).join('');
+const lists=[...document.querySelectorAll('nav [data-tab]')].filter(b=>b.dataset.tab!=='none');
+function show(id){lists.forEach(t=>{const on=t.dataset.tab===id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;});
+document.querySelectorAll('.view').forEach(v=>v.hidden=v.dataset.view!==id);}
+lists.forEach(t=>t.addEventListener('click',()=>show(t.dataset.tab)));
+document.querySelectorAll('[role="group"], .bottom, aside nav').forEach(g=>{
+  g.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const items=[...g.querySelectorAll('[data-tab]')].filter(b=>b.dataset.tab!=='none');const cur=items.indexOf(document.activeElement);
+    if(cur<0)return;e.preventDefault();const next=items[(cur+(e.key==='ArrowRight'?1:items.length-1))%items.length];
+    next.focus();show(next.dataset.tab);});});
+</script></body></html>
