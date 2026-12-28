@@ -1,6 +1,8 @@
 import {randomUUID} from 'node:crypto';
 import type {PMDatabase, Lease, ChatMessage, RentLedgerEntry} from '../src/types/pm.ts';
 import {calculateLeaseBalance} from '../src/lib/pmEngine.ts';
+import {features} from '../src/lib/features.ts';
+import {dueOn, isRent, rentStatus, shiftDays as shift, shortDate, unpaidRent} from '../src/lib/rent.ts';
 
 export const defaults = {
   Upcoming: 'Automatic',
@@ -48,6 +50,23 @@ export type Case = {
   method?: string;
   photo?: string;
   deadline: number;
+  /** Set on repairs reported since reports became conversations. See issues.ts. */
+  messages?: ChatMessage[];
+  questions?: number;
+  finished?: boolean;
+  danger?: boolean;
+  raised?: number;
+  /** The tenant's words that raised the alarm. */
+  alarm?: string;
+};
+/** "Did they pay another way?" A late fee waits here until the landlord answers. */
+export type LateFeeQuestion = {
+  key: string;
+  lease: string;
+  cycle: string;
+  amount: number;
+  asked: number;
+  added?: number;
 };
 export type State = {
   db: PMDatabase;
@@ -69,13 +88,18 @@ export type State = {
       paid?: boolean;
       reversed?: number;
       failed?: boolean;
+      /** Finished on Stripe's page and waiting for the bank. */
+      submitted?: boolean;
     }
   >;
   start: string;
+  /** Missing from databases saved before late fees needed an answer. */
+  lateFees?: LateFeeQuestion[];
 };
 export const day = 86400000;
 export const uid = () => randomUUID();
-export const money = (n: number) => '$' + n.toFixed(2);
+export const money = (n: number) =>
+  '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 export function date(now: number) {
   return new Intl.DateTimeFormat('sv-SE', {timeZone: process.env.PM_ZONE || 'America/Chicago'}).format(
     now,
@@ -102,7 +126,7 @@ export function requireThat(value: unknown, message = 'Invalid request'): assert
 export const claim = (s: State, id: string) =>
   s.cases.find((t) => t.lease === id && t.category === 'Payment verification' && !t.closed);
 export function held(s: State, id: string, now: number, penalty = false) {
-  const c = claim(s, id);
+  const c = features.verification ? claim(s, id) : undefined;
   return Boolean(
     (c && (penalty || now < c.created + day)) ||
     Object.values(s.pending).some((p) => p.lease === id && !p.paid && !p.failed && p.until > now),
@@ -119,7 +143,9 @@ export function queue(
   amount?: number,
 ) {
   if (s.mail.some((m) => m.key === key)) return;
-  const mode = s.rules[kind] || 'Automatic';
+  const rule = s.rules[kind] || 'Automatic';
+  // Nobody can approve a draft while the approval screen is hidden.
+  const mode = rule === 'Approval' && !features.history ? 'Automatic' : rule;
   if (mode === 'Disabled') return;
   const review = mode === 'Approval' || ['Pay or Quit', 'Eviction', 'Entry Notice'].includes(kind);
   s.mail.push({
@@ -168,19 +194,64 @@ export function addEntry(s: State, row: RentLedgerEntry, now: number) {
       left > 0 ? 'Partial' : 'Receipt',
       row.lease_id,
       'receipt:' + row.entry_id,
-      'Received ' +
+      'We received your ' +
+        (row.payment_method === 'Online' ? 'online' : row.payment_method.toLowerCase()) +
+        ' payment of ' +
         money(row.amount) +
-        ' by ' +
-        row.payment_method +
-        '. Balance after payment: ' +
-        money(left) +
-        '.',
+        '. ' +
+        (left > 0
+          ? 'You still owe ' + money(left) + '.'
+          : left < 0
+            ? 'You have a credit of ' + money(-left) + '.'
+            : 'You are paid in full.'),
       now,
     );
     for (const m of s.mail)
       if (m.lease === row.lease_id && ['Approval', 'Queued'].includes(m.status) && !eligible(s, m, now))
         m.status = 'Cancelled';
+    settleQuestions(s);
   }
+}
+/** Nothing left to ask once the balance is paid. */
+function settleQuestions(s: State) {
+  s.lateFees = s.lateFees?.filter((q) => q.added || unpaidRent(ledger(s, q.lease), q.cycle) > 0);
+}
+const ledger = (s: State, lease: string) => s.db.rent_ledger.filter((e) => e.lease_id === lease);
+/** The only way a late fee is ever added: the landlord said they did not pay another way. */
+export function addLateFee(s: State, key: string, now: number) {
+  const q = s.lateFees?.find((q) => q.key === key);
+  requireThat(q && !q.added, 'This question was already answered');
+  requireThat(
+    !held(s, q.lease, now, true),
+    'This tenant’s online payment is still being confirmed. Wait for it to finish.',
+  );
+  requireThat(unpaidRent(ledger(s, q.lease), q.cycle) > 0, 'That month’s rent is paid');
+  q.added = now;
+  addEntry(
+    s,
+    {
+      entry_id: key,
+      lease_id: q.lease,
+      date: date(now),
+      type: 'Late Fee',
+      amount: q.amount,
+      payment_method: 'System',
+      notes: 'Late fee for ' + q.cycle,
+      receipt_url: '',
+    },
+    now,
+  );
+  const owed = balance(s, q.lease);
+  queue(
+    s,
+    'Fee',
+    q.lease,
+    key,
+    'A late fee of ' + money(q.amount) + ' was added. You owe ' + money(owed) + '.',
+    now,
+    undefined,
+    owed,
+  );
 }
 export function decide(
   s: State,
@@ -519,17 +590,22 @@ export function chat(
   );
   return ticket;
 }
-const shift = (iso: string, n: number) => new Date(Date.parse(iso) + n * day).toISOString().slice(0, 10);
-function dueOn(month: string, n: number) {
-  const [y, m] = month.split('-').map(Number);
-  return month + '-' + String(Math.min(n, new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0');
+/** Whoever gets this may never have opened the app, so it has to stand on its own. */
+function backupText(s: State, t: Case) {
+  const l = s.db.leases.find((l) => l.lease_id === t.lease);
+  const u = s.db.properties_units.find((u) => u.unit_id === l?.unit_id);
+  return (
+    `The landlord has not answered an emergency at ${u?.property_name}, Unit ${u?.unit_number}, ${u?.address}. ` +
+    `${l?.tenant_name} wrote: “${t.alarm ?? t.subject}”. ` +
+    `Call the tenant: ${l?.tenant_phone || 'no phone on file'}. If anyone is in danger, call 911.`
+  );
 }
-export function run(s: State, now: number, fees = false) {
+export function run(s: State, now: number) {
   const today = date(now),
     month = today.slice(0, 7);
   for (const t of s.cases) {
     if (t.closed) continue;
-    if (t.category === 'Payment verification' && now >= t.created + day)
+    if (features.verification && t.category === 'Payment verification' && now >= t.created + day)
       queue(
         s,
         'Alert',
@@ -542,10 +618,19 @@ export function run(s: State, now: number, fees = false) {
     else if (
       t.urgent &&
       !t.ack &&
-      now >= t.created + Number(process.env.PM_BACKUP_MINUTES || 15) * 60000
+      now >= (t.raised ?? t.created) + Number(process.env.PM_BACKUP_MINUTES || 15) * 60000
     )
-      queue(s, 'Backup', t.lease, 'backup:' + t.id, 'Emergency has not been acknowledged.', now, t.id);
-    else if (!t.urgent && now >= t.deadline)
+      queue(
+        s,
+        'Backup',
+        t.lease,
+        // Each new alarm gets its own call for help.
+        'backup:' + t.id + (t.raised ? ':' + t.raised : ''),
+        backupText(s, t),
+        now,
+        t.id,
+      );
+    else if (features.history && !t.urgent && now >= t.deadline)
       queue(
         s,
         'Alert',
@@ -557,13 +642,13 @@ export function run(s: State, now: number, fees = false) {
       );
   }
   for (const l of s.db.leases) {
-    if (today < l.start_date || today > l.end_date) continue;
-    const id = l.lease_id,
-      due = dueOn(month, l.due_day);
-    const upcoming = shift(today, s.lead);
-    const has = (type: string, ym: string) =>
-      s.db.rent_ledger.some((e) => e.lease_id === id && e.type === type && e.date.startsWith(ym));
-    if (due <= today && due >= s.start && !has('Charge', month)) {
+    const id = l.lease_id;
+    // Every month since the start, so a day the server was off never loses a month's rent.
+    const from = l.start_date > s.start ? l.start_date : s.start;
+    for (let ym = from.slice(0, 7); ym <= month; ym = shift(ym + '-28', 7).slice(0, 7)) {
+      const due = dueOn(ym, l.due_day);
+      if (due < from || due > today || due > l.end_date) continue;
+      if (ledger(s, id).some((e) => isRent(e) && e.date.startsWith(ym))) continue;
       addEntry(
         s,
         {
@@ -579,7 +664,11 @@ export function run(s: State, now: number, fees = false) {
         now,
       );
     }
-    if (shift(today, 30) === l.end_date)
+    if (today < l.start_date || today > l.end_date) continue;
+    const
+      due = dueOn(month, l.due_day);
+    const upcoming = shift(today, s.lead);
+    if (features.renewals && shift(today, 30) === l.end_date)
       queue(
         s,
         'Renewal',
@@ -589,11 +678,11 @@ export function run(s: State, now: number, fees = false) {
         now,
       );
     if (held(s, id, now)) continue;
-    let amount = balance(s, id);
+    const amount = balance(s, id);
     const next =
       upcoming === dueOn(upcoming.slice(0, 7), l.due_day) &&
       upcoming <= l.end_date &&
-      !has('Charge', upcoming.slice(0, 7));
+      !ledger(s, id).some((e) => isRent(e) && e.date.startsWith(upcoming.slice(0, 7)));
     const cycle = today >= due ? due : dueOn(shift(month + '-01', -1).slice(0, 7), l.due_day);
     const age = (Date.parse(today) - Date.parse(cycle)) / day;
     if (cycle < l.start_date && today < due && !next) continue;
@@ -603,6 +692,7 @@ export function run(s: State, now: number, fees = false) {
       cycle >= s.start &&
       age >= Math.max(1, l.grace_days) &&
       !held(s, id, now, true) &&
+      features.notices &&
       s.rules['Pay or Quit'] !== 'Disabled'
     ) {
       const draftKey = 'formal:' + id + cycle;
@@ -628,67 +718,65 @@ export function run(s: State, now: number, fees = false) {
         );
       }
     }
-    if (
-      amount > 0 &&
-      fees &&
-      cycle >= l.start_date &&
-      age >= Math.max(1, l.grace_days) &&
-      cycle >= s.start &&
-      l.late_fee_amount > 0 &&
-      !held(s, id, now, true) &&
-      !has('Late Fee', cycle.slice(0, 7)) &&
-      !s.db.rent_ledger.some((e) => e.entry_id === 'fee:' + id + cycle)
-    ) {
-      const key = 'fee:' + id + cycle;
-      addEntry(
-        s,
-        {
-          entry_id: key,
-          lease_id: id,
-          date: today,
-          type: 'Late Fee',
-          amount: l.late_fee_amount,
-          payment_method: 'System',
-          notes: 'Late fee for ' + cycle,
-          receipt_url: '',
-        },
-        now,
-      );
-      amount = balance(s, id);
+    for (const e of ledger(s, id).filter(isRent)) {
+      const key = 'fee:' + id + e.date;
+      const late = (Date.parse(today) - Date.parse(e.date)) / day;
+      if (
+        l.late_fee_amount <= 0 ||
+        e.date < s.start ||
+        e.date < l.start_date ||
+        late < Math.max(1, l.grace_days) ||
+        s.lateFees?.some((q) => q.key === key) ||
+        // A fee added late carries its own month in its id, so it does not count for this one.
+        ledger(s, id).some(
+          (f) =>
+            f.type === 'Late Fee' &&
+            (f.entry_id === key ||
+              (!f.entry_id.startsWith('fee:') && f.date.startsWith(e.date.slice(0, 7)))),
+        )
+      )
+        continue;
+      const left = unpaidRent(ledger(s, id), e.date);
+      if (left <= 0) continue;
+      (s.lateFees ??= []).push({key, lease: id, cycle: e.date, amount: l.late_fee_amount, asked: now});
       queue(
         s,
-        'Fee',
+        'Alert',
         id,
-        key,
-        'Late fee ' + money(l.late_fee_amount) + '. Current balance ' + money(amount) + '.',
+        'ask:' + key,
+        `Did ${l.tenant_name} pay another way? ${money(left)} is unpaid for rent due ${shortDate(e.date)}. No late fee is added until you answer.`,
         now,
-        undefined,
-        amount,
       );
-      continue;
     }
+    const standing = rentStatus(l, ledger(s, id), today);
     if (next && amount + l.rent_amount > 0)
       queue(
         s,
         'Upcoming',
         id,
         'rent:' + id + today,
-        'Rent of ' +
+        'Your rent of ' +
           money(l.rent_amount) +
           ' is due ' +
-          upcoming +
-          '. Check your account for credits and payments.',
+          shortDate(upcoming) +
+          '.' +
+          (amount > 0
+            ? ' You also owe ' + money(amount) + ' from before.'
+            : amount < 0
+              ? ' Your credit of ' + money(-amount) + ' will be used, so you will owe ' + money(amount + l.rent_amount) + '.'
+              : ''),
         now,
         undefined,
         amount,
       );
     else if (
       amount > 0 &&
-      !s.mail.some((m) => m.key === 'fee:' + id + cycle && date(m.at) === today) &&
+      !s.mail.some((m) => m.kind === 'Fee' && m.lease === id && date(m.at) === today) &&
       (age === 0 ||
         age % 7 === 1 ||
         s.cases.some(
           (t) =>
+            features.verification &&
             t.lease === id &&
             !t.closed &&
             t.category === 'Payment verification' &&
@@ -700,9 +788,15 @@ export function run(s: State, now: number, fees = false) {
         age === 0 ? 'Due' : 'Overdue',
         id,
         'rent:' + id + today,
-        'Outstanding balance ' +
-          money(amount) +
-          '. If payment is under review, check your ticket before paying again.',
+        standing.extrasOnly
+          ? 'Your rent is paid, but you still owe ' + money(amount) + ' in other charges.'
+          : standing.state === 'today'
+            ? 'Your rent is due today. You owe ' + money(amount) + '.'
+            : 'Your rent is overdue. You owe ' +
+              money(amount) +
+              '. The oldest part was due ' +
+              shortDate(standing.date) +
+              '.',
         now,
         undefined,
         amount,
@@ -720,28 +814,30 @@ export function run(s: State, now: number, fees = false) {
     }).format(now),
   );
   if (hour >= 18) {
-    const rows = s.db.rent_ledger.filter((e) => e.date === today && e.type === 'Payment');
-    const total = s.db.leases.reduce((n, l) => n + Math.max(0, balance(s, l.lease_id)), 0);
+    // Since the last summary, so an evening payment is in the next one.
+    const last = s.mail.reduce((at, m) => (m.kind === 'Digest' && m.at > at ? m.at : at), 0) || now - day;
+    const rows = s.mail
+      .filter((m) => m.key.startsWith('receipt:') && m.at > last)
+      .flatMap((m) => s.db.rent_ledger.filter((e) => 'receipt:' + e.entry_id === m.key));
+    const owing = s.db.leases.map((l) => balance(s, l.lease_id)).filter((n) => n > 0);
+    const open = s.db.maintenance_tickets.filter((t) => t.status !== 'Resolved');
+    const emergencies = open.filter((t) => t.urgency === 'Emergency').length;
+    const questions = s.lateFees?.filter((q) => !q.added).length ?? 0;
+    const failed = s.mail.filter((m) => m.status === 'Failed' && date(m.at) === today).length;
     queue(
       s,
       'Digest',
       '',
       'digest:' + today,
-      'Collected ' +
-        money(rows.reduce((n, e) => n + e.amount, 0)) +
-        '. Outstanding ' +
-        money(total) +
-        '. Open requests ' +
-        s.cases.filter((c) => !c.closed).length +
-        '. Resolved today ' +
-        s.cases.filter((c) => c.closed && date(c.closed) === today).length +
-        '. Messages today ' +
-        s.mail.filter((m) => date(m.at) === today).length +
-        '. Failed ' +
-        s.mail.filter((m) => m.status === 'Failed').length +
-        '. Approvals ' +
-        s.mail.filter((m) => m.status === 'Approval').length +
-        '.',
+      [
+        'Collected since the last summary: ' + money(rows.reduce((n, e) => n + e.amount, 0)) + '.',
+        'Still owed: ' + money(owing.reduce((n, x) => n + x, 0)) + ' by ' + owing.length + '.',
+        'Open repairs: ' + open.length + (emergencies ? ', ' + emergencies + ' urgent' : '') + '.',
+        questions && 'Late fee questions waiting: ' + questions + '.',
+        failed && 'Emails that failed: ' + failed + '.',
+      ]
+        .filter(Boolean)
+        .join(' '),
       now,
     );
   }

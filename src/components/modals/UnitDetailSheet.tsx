@@ -1,8 +1,9 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {Lease, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
+import {features} from '../../lib/features';
 import {SwipeToConfirm} from '../SwipeToConfirm';
-import {buttonClass, inputClass, Line} from '../ui/controls';
+import {buttonClass, Line} from '../ui/controls';
 import {day, dollars, money} from '../ui/format';
 import {Sheet} from '../ui/Sheet';
 
@@ -12,9 +13,10 @@ interface UnitDetailSheetProps {
   ledger: RentLedgerEntry[];
   onClose: () => void;
   onOpenLogPayment: (leaseId: string) => void;
-  onOpenGenerateNotice: (leaseId: string) => void;
+  onOpenGenerateNotice?: (leaseId: string) => void;
   onToggleBlockPayments: (leaseId: string, blocked: boolean) => void;
-  onOpenTenantPortal: (token: string) => void;
+  /** Demo only. */
+  onOpenTenantView?: (leaseId: string) => void;
 }
 
 export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
@@ -25,10 +27,8 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
   onOpenLogPayment,
   onOpenGenerateNotice,
   onToggleBlockPayments,
-  onOpenTenantPortal,
+  onOpenTenantView,
 }) => {
-  const [copiedLink, setCopiedLink] = useState(false);
-
   const unitLedger = lease
     ? ledger
         .filter((e) => e.lease_id === lease.lease_id)
@@ -37,22 +37,6 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
     : [];
 
   const balance = lease ? calculateLeaseBalance(lease.lease_id, ledger) : 0;
-  const magicLink = lease
-    ? `${window.location.origin}/?token=${encodeURIComponent(lease.tenant_token)}`
-    : '';
-
-  const handleCopyLink = async () => {
-    if (!magicLink) return;
-    try {
-      await navigator.clipboard.writeText(magicLink);
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 1800);
-    } catch {
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 1800);
-    }
-  };
-
   return (
     <Sheet
       title={`Unit ${unit.unit_number}, ${lease ? lease.tenant_name : 'Vacant'}`}
@@ -73,37 +57,48 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
               {lease ? 'Balance' : 'Monthly rent'}
             </p>
             <p className="money display-tight text-display font-semibold text-heading">
-              {money(lease ? balance : unit.monthly_rent)}
+              {money(lease ? Math.abs(balance) : unit.monthly_rent)}
             </p>
             <p
               className="text-label font-semibold text-heading"
             >
-              {!lease ? 'Ready to lease' : balance > 0 ? 'Owes rent' : 'Paid up'}
+              {!lease ? 'Vacant' : balance > 0 ? 'Owes rent' : balance < 0 ? 'Has a credit' : 'Paid up'}
             </p>
 
             {lease && (
               <>
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                <div className="mt-4 grid gap-2">
                   <button
                     type="button"
                     onClick={() => onOpenLogPayment(lease.lease_id)}
                     className={buttonClass()}
                   >
-                    Log payment
+                    Record a payment
                   </button>
-                  <button
+                  {features.notices && onOpenGenerateNotice && <button
                     type="button"
                     onClick={() => onOpenGenerateNotice(lease.lease_id)}
                     className={buttonClass('secondary')}
                   >
                     Write notice
-                  </button>
+                  </button>}
                 </div>
                 <dl className="mt-4 divide-y divide-hairline border-y border-hairline">
                   <Line label="Monthly rent">{dollars(lease.rent_amount)}</Line>
-                  <Line label="Due day">{lease.due_day}</Line>
+                  <Line label="Due">Day {lease.due_day} of the month</Line>
+                  <Line label="Late fee">
+                    {dollars(lease.late_fee_amount)} after {lease.grace_days} days
+                  </Line>
+                  <Line label="Lease starts">{day(lease.start_date)}</Line>
                   <Line label="Lease ends">{day(lease.end_date)}</Line>
-                  <Line label="Unit ID">{unit.unit_id}</Line>
+                  <Line label="Phone">
+                    <a className="underline underline-offset-4" href={`tel:${lease.tenant_phone.replace(/[^\d+]/g, '')}`}>
+                      {lease.tenant_phone}
+                    </a>
+                  </Line>
+                  <Line label="Email">
+                    <span className="break-all">{lease.tenant_email}</span>
+                  </Line>
                 </dl>
               </>
             )}
@@ -112,9 +107,9 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
           {lease && (
             <>
               <section>
-                <h3 className="text-copy">Recent payments and charges</h3>
+                <h3 className="text-copy">Payments and charges</h3>
                 <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
-                  {unitLedger.slice(0, 6).map((row) => {
+                  {unitLedger.map((row) => {
                     const isCredit = row.type === 'Payment' || row.type === 'Credit';
                     return (
                       <li key={row.entry_id} className="flex items-baseline justify-between gap-4 py-3">
@@ -139,41 +134,17 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                 </ul>
               </section>
 
-              <section>
-                <h3 className="text-copy">Tenant link</h3>
-                <p className="mt-1 text-label text-subtext">
-                  Anyone with this link can open the portal. No password is needed.
-                </p>
-                <input
-                  type="text"
-                  readOnly
-                  aria-label="Tenant portal magic link"
-                  value={magicLink}
-                  className={`${inputClass()} mt-2`}
-                />
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    aria-label="Copy tenant portal link"
-                    className={buttonClass('secondary')}
-                  >
-                    {copiedLink ? 'Copied' : 'Copy'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenTenantPortal(lease.tenant_token);
-                    }}
-                    className={buttonClass('secondary')}
-                  >
-                    Open tenant view
-                  </button>
-                </div>
-              </section>
+              {onOpenTenantView && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTenantView(lease.lease_id)}
+                  className={buttonClass('secondary', 'w-full')}
+                >
+                  See the app as {lease.tenant_name}
+                </button>
+              )}
 
-              <section>
+              {features.pauseControl && <section>
                 <h3 className="text-copy">
                   Online payments
                 </h3>
@@ -198,7 +169,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     onConfirm={() => onToggleBlockPayments(lease.lease_id, true)}
                   />
                 )}
-              </section>
+              </section>}
             </>
           )}
 
@@ -206,20 +177,20 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
             <h3 className="text-copy">About this unit</h3>
             <dl className="mt-2 space-y-4 text-label">
               <div>
-                <dt className="font-medium text-heading">Shutoff Valve Location</dt>
+                <dt className="font-medium text-heading">Water shutoff</dt>
                 <dd>{unit.shutoff_valve_location}</dd>
               </div>
               <div>
-                <dt className="font-medium text-heading">Utilities & Trash</dt>
+                <dt className="font-medium text-heading">Utilities and trash</dt>
                 <dd>{unit.utility_notes}</dd>
               </div>
               <div>
-                <dt className="font-medium text-heading">Appliances & HVAC</dt>
+                <dt className="font-medium text-heading">Appliances and heating</dt>
                 <dd>{unit.appliance_notes}</dd>
               </div>
               {lease && (
                 <div>
-                  <dt className="font-medium text-heading">Lease Summary (shared with the AI chat)</dt>
+                  <dt className="font-medium text-heading">Lease summary</dt>
                   <dd>{lease.lease_summary_text}</dd>
                 </div>
               )}

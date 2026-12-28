@@ -168,26 +168,16 @@ test('parseTriageJsonResponse handles plain JSON, markdown code fences, and inva
   assert.throws(() => parseTriageJsonResponse('   '));
 });
 
-test('parseLaunchIntent routes PWA app shortcuts and tenant portal magic links accurately', () => {
-  const defaultLaunch = parseLaunchIntent('');
-  assert.equal(defaultLaunch.portalMode, 'owner');
-  assert.equal(defaultLaunch.ownerTab, 'overview');
-  assert.equal(defaultLaunch.openLogPayment, false);
-
-  const paymentShortcut = parseLaunchIntent('?action=log-payment');
-  assert.equal(paymentShortcut.portalMode, 'owner');
-  assert.equal(paymentShortcut.ownerTab, 'ledger');
-  assert.equal(paymentShortcut.openLogPayment, true);
-
-  const ticketsShortcut = parseLaunchIntent('?tab=maintenance');
-  assert.equal(ticketsShortcut.portalMode, 'owner');
-  assert.equal(ticketsShortcut.ownerTab, 'maintenance');
-  assert.equal(ticketsShortcut.openLogPayment, false);
-
-  const tenantLink = parseLaunchIntent('?token=MARCUS-102&tab=chat');
-  assert.equal(tenantLink.portalMode, 'tenant');
-  assert.equal(tenantLink.tenantToken, 'MARCUS-102');
-  assert.equal(tenantLink.tenantTab, 'chat');
+test('links open the right screen, old links still work, hidden screens do not', () => {
+  assert.deepEqual(parseLaunchIntent(''), {ownerTab: 'rent', tenantTab: 'home', recordPayment: false, ticket: ''});
+  assert.equal(parseLaunchIntent('?tab=repairs').ownerTab, 'repairs');
+  assert.equal(parseLaunchIntent('?tab=maintenance').ownerTab, 'repairs');
+  assert.equal(parseLaunchIntent('?tab=alerts').tenantTab, 'alerts');
+  assert.equal(parseLaunchIntent('?action=log-payment').recordPayment, true);
+  assert.equal(parseLaunchIntent('?tab=chat&ticket=TKT-1').tenantTab, 'report');
+  assert.equal(parseLaunchIntent('?tab=chat&ticket=TKT-1').ticket, 'TKT-1');
+  for (const tab of ['ledger', 'sheets', 'records', 'contractors']) assert.equal(parseLaunchIntent('?tab=' + tab).ownerTab, 'rent');
+  assert.equal(parseLaunchIntent('?tab=forms').tenantTab, 'home');
 });
 
 

@@ -35,9 +35,9 @@ export function calculateLeaseBalance(leaseId: string, ledger: RentLedgerEntry[]
 export function calculateMonthCollected(ledger: RentLedgerEntry[], yearMonth: string): number {
   let collected = 0;
   for (const entry of ledger) {
-    if (entry.type === 'Payment' && entry.date.startsWith(yearMonth)) {
-      collected += entry.amount;
-    }
+    if (!entry.date.startsWith(yearMonth)) continue;
+    if (entry.type === 'Payment') collected += entry.amount;
+    else if (entry.entry_id.startsWith('refund:')) collected -= entry.amount;
   }
   return Math.round(collected * 100) / 100;
 }

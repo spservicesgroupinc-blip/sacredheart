@@ -4,7 +4,21 @@
 
 Use Node 22.18+ and the locked dependencies (`bun install --frozen-lockfile`). Run `npm run lint`, `npm test`, `npm run build`, then `npm start`. The default server binds to loopback. It uses in-memory sample data and never contacts email or payment providers. Data resets on restart. Previous localStorage records remain untouched and are not automatically merged. Only use sample data here.
 
-Open Tenant view, select a lease that owes rent, then Messages. Try “I paid $300 by Zelle yesterday.” Switch to Owner view, Ledger, then expand the renter request. Verify the receipt independently before confirming. The ledger preview runs against a copy. Email previews, approvals, settings and closed requests are on Ledger. No live dispatch is implied by updating a repair status.
+Open Tenant view to see the app as the tenant who owes rent, or open any tenant from Units. The demo gives that view its own server session, limited to one lease. Pay rent uses a demo page that sends a simulated Stripe event through the real ledger code. No card is asked for.
+
+Demo automations run with email off. Sample data starts three weeks back, so reminders and one late fee question are already there.
+
+## What runs by itself
+
+- Rent is charged on each lease's due day.
+- Reminders go out 5 days before, on the due date, the day after, then weekly while rent is owed.
+- After the grace period the landlord is asked "Did they pay another way?" A late fee is added only when the landlord answers no. No answer means no fee.
+- Repairs are sorted by the AI. Fire, gas, flooding and sparking are caught by plain rules in `src/lib/danger.ts`, which do not depend on the AI. The landlord is alerted at once and the backup contact after 15 minutes without an answer.
+- The landlord gets one summary after 6 pm.
+
+## Hidden for now
+
+`src/lib/features.ts` lists every hidden feature. Each one is off in the menus, on the server and in the automations. The code and saved data are still there. Set a feature to true to bring it back, then run the tests. Tests that check hidden features are refused will need updating.
 
 ## Pilot configuration
 
@@ -22,9 +36,8 @@ Set these variables in the private server environment. Never put access keys in 
 | PM_ZONE | IANA property time zone. Default America/Chicago |
 | PM_URL | Public HTTPS origin, no trailing slash |
 | PM_BIND | Default loopback. Use 0.0.0.0 only behind an appropriately restricted proxy |
-| OPENROUTER_API_KEY | Enables AI questions and photo analysis. Without it, rules and ticket intake still work |
+| OPENROUTER_API_KEY | Sorts repairs and may ask a follow-up question. Without it, built-in rules and one question still work |
 | PM_SCHEDULE | Set to yes for the minute scheduler. It can post charges even with email off |
-| PM_APPROVED_FEES | Set to yes only after verifying lease rules, grace periods, fees and jurisdiction for every enrolled unit |
 | PM_EMAIL_ENABLED | Set to yes only after testing with controlled recipients |
 | PM_FROM, PM_OWNER_EMAIL, PM_BACKUP_EMAIL, PM_REPLY_TO | Verified sender, manager, emergency backup and dedicated receiving address |
 | PM_BACKUP_MINUTES | Default 15. Use a positive integer |
@@ -42,6 +55,6 @@ For import, configure a random PM_EXPORT_KEY of at least 32 characters in Script
 ## Provider checks
 
 1. Configure [Stripe Checkout](https://docs.stripe.com/checkout/fulfillment) and point signed events to `/api/webhooks/stripe`. Subscribe to checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired, charge.refunded and charge.dispute.created. Use a dedicated account or event destination. Try duplicate events, a declined checkout, asynchronous settlement and a partial refund. Reconcile disputes, returns and overlapping payments manually. A redirect never credits a ledger.
-2. Configure [Resend incoming mail](https://resend.com/docs/dashboard/receiving/get-email-content) and [signed webhooks](https://resend.com/docs/webhooks/verify-webhooks-requests) at `/api/webhooks/mail`. Subscribe to email.received, email.delivered, email.bounced, email.failed and email.complained. Test matching and unrelated replies, automatic replies, failed sends, and backup alerts. Financial email claims require portal verification. The inbound parser uses plain text. Check unmatched and attachment-only mail manually.
-3. Set all addresses to test inboxes first. Preview the dates across a full rent cycle. Enable the scheduler in a separate pilot database first. Verify upcoming, due, weekly, receipt, renewal and 6 pm summary emails. Check payment holds at 23 and 24 hours. Failed or uncertain sends need review. Preview messages are never automatically released. Do not rely on email as the only emergency channel.
-4. Before live use, validate local templates, timing, service rules, privacy practices and provider configuration. Formal notices stay manual. A review item or a PDF preview does not serve a notice. Monitor first-cycle exceptions, duplicate credits, missed escalations, failed deliveries and unresolved cases. To pause automation, stop the service and disable PM_SCHEDULE, PM_EMAIL_ENABLED and PM_APPROVED_FEES. Reconcile pending provider events before restarting.
+2. Configure [Resend incoming mail](https://resend.com/docs/dashboard/receiving/get-email-content) and [signed webhooks](https://resend.com/docs/webhooks/verify-webhooks-requests) at `/api/webhooks/mail`. Subscribe to email.received, email.delivered, email.bounced, email.failed and email.complained. Test matching and unrelated replies, automatic replies, failed sends, and backup alerts. Reading incoming mail is hidden for now, so email.received is ignored.
+3. Set all addresses to test inboxes first. Enable the scheduler in a separate pilot database first. Verify upcoming, due, weekly, receipt and 6 pm summary emails. Failed or uncertain sends need review. Preview messages are never automatically released. Do not rely on email as the only emergency channel.
+4. Before live use, validate local templates, timing, service rules, privacy practices and provider configuration. Formal notices stay manual. Monitor first-cycle exceptions, duplicate credits, missed escalations, failed deliveries and unresolved cases. To pause automation, stop the service and disable PM_SCHEDULE and PM_EMAIL_ENABLED. Reconcile pending provider events before restarting.

@@ -2,6 +2,7 @@ import type {Express} from 'express';
 import express from 'express';
 import Stripe from 'stripe';
 import {Resend} from 'resend';
+import {features} from '../src/lib/features.ts';
 import {
   addEntry,
   balance,
@@ -43,8 +44,11 @@ export function settlement(s: State, event: Stripe.Event, now: number) {
         now,
       );
       if (
-        previous * 100 < p.cents ||
-        s.cases.some((t) => t.lease === p.lease && !t.closed && t.category === 'Payment verification')
+        Math.round(previous * 100) < p.cents ||
+        (features.verification &&
+          s.cases.some(
+            (t) => t.lease === p.lease && !t.closed && t.category === 'Payment verification',
+          ))
       )
         queue(
           s,
@@ -67,7 +71,10 @@ export function settlement(s: State, event: Stripe.Event, now: number) {
         'Checkout was not completed. Check your balance before retrying.',
         now,
       );
-    } else if (!p.paid && !p.failed) p.until = now + 7 * day;
+    } else if (!p.paid && !p.failed) {
+      p.until = now + 7 * day;
+      p.submitted = true;
+    }
   } else if (obj.object === 'charge' && event.type === 'charge.refunded') {
     const p = Object.values(s.pending).find((p) => p.intent && p.intent === obj.payment_intent);
     requireThat(p?.paid, 'Settlement not found');
@@ -104,6 +111,8 @@ export function settlement(s: State, event: Stripe.Event, now: number) {
   }
   s.seen.push(event.id);
 }
+const nameOf = (s: State, lease: string) =>
+  s.db.leases.find((l) => l.lease_id === lease)?.tenant_name ?? 'a tenant';
 export function providers(app: Express, s: State, save: () => void, live: boolean) {
   const env = process.env;
   const site = env.PM_URL;
@@ -151,7 +160,9 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
       });
       if (s.seen.includes(id)) return void res.sendStatus(200);
       const now = Date.now();
-      if (event.type === 'email.received') {
+      if (event.type === 'email.received' && !features.inboundMail) {
+        // Hidden for now. Seen, but nothing is read or created.
+      } else if (event.type === 'email.received') {
         const email = await mail.emails.receiving.get(event.data.email_id);
         if (!email.data) return void res.sendStatus(503);
         if (s.seen.includes(id)) return void res.sendStatus(200);
@@ -216,7 +227,7 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
               'Alert',
               m.lease,
               'failure:' + m.id,
-              'Email delivery failed. Check the outbox.',
+              `We could not email ${nameOf(s, m.lease)}. Call or text them instead. The message was: ${m.text}`,
               now,
             );
         }
@@ -229,13 +240,20 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
     }
   });
   async function checkout(lease: string) {
-    requireThat(stripe, 'Hosted payment is not configured. Report an external payment in chat.');
+    requireThat(stripe, 'Online payment is not set up yet. Contact your landlord.');
     const now = Date.now();
     const l = s.db.leases.find((l) => l.lease_id === lease);
     const cents = Math.round(balance(s, lease) * 100);
+    requireThat(l && !l.block_online_payments, 'Online payments are paused. Contact your landlord.');
+    requireThat(cents > 0, 'You’re paid up. There is nothing to pay.');
+    // Backed out of Stripe's page: open the same one again instead of making them wait.
+    const open = Object.values(s.pending).find(
+      (p) => p.lease === lease && !p.paid && !p.failed && !p.submitted && p.until > now + 60000,
+    );
+    if (open?.url && open.cents === cents) return open.url;
     requireThat(
-      l && !l.block_online_payments && cents > 0 && !held(s, lease, now, true),
-      'Payment blocked, under review, already pending or paid',
+      !held(s, lease, now, true),
+      'An earlier payment is still open or being confirmed. Try again in an hour.',
     );
     const key = uid();
     s.pending[key] = {lease, cents, until: now + 3600000};
@@ -261,16 +279,21 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
     return session.url;
   }
   let busy = false;
+  // Emergencies go first, even past emails that were already waiting.
+  const rank = (m: State['mail'][number]) => (m.kind === 'Alert' || m.kind === 'Backup' ? (m.ticket ? 0 : 1) : 2);
+  const nextMail = () =>
+    s.mail
+      .filter((m) => m.status === 'Queued' && m.next <= Date.now())
+      .sort((a, b) => rank(a) - rank(b) || a.at - b.at)[0];
   async function flush() {
     if (!mail || busy) return;
     busy = true;
     try {
-      for (const m of s.mail
-        .filter((m) => m.status === 'Queued' && m.next <= Date.now())
-        .sort((a, b) => Number(b.kind === 'Alert') - Number(a.kind === 'Alert'))
-        .slice(0, 15)) {
-        if (m.status !== 'Queued') continue;
-        if (!eligible(s, m, Date.now())) {
+      // Picked one at a time, so an alarm raised during a long batch is next, not last.
+      for (let m = nextMail(), sent = 0; m && sent < 50; m = nextMail(), sent++) {
+        const answered =
+          m.key.startsWith('ask:') && !s.lateFees?.some((q) => 'ask:' + q.key === m.key && !q.added);
+        if (answered || !eligible(s, m, Date.now())) {
           m.status = 'Cancelled';
           save();
           continue;
@@ -296,18 +319,24 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
           const link =
             site +
             '/?tab=' +
-            (internal ? 'ledger' : 'chat') +
+            (m.ticket ? (internal ? 'repairs' : 'report') : internal ? 'rent' : 'alerts') +
             (m.ticket ? '&ticket=' + encodeURIComponent(m.ticket) : '');
-          const result = await mail.emails.send(
+          const sending = mail.emails.send(
             {
               from: env.PM_FROM!,
               replyTo: env.PM_REPLY_TO,
               to,
               subject: 'Sacred Heart Apartments — ' + m.kind + ' ' + (m.ticket || ''),
-              text: m.text + '\n\nOpen your account: ' + link,
+              // The backup contact has no account to open.
+              text: m.text + (m.kind === 'Backup' ? '' : '\n\nOpen your account: ' + link),
             },
             {idempotencyKey: m.id},
           );
+          // The key above makes a retry safe if this one did arrive.
+          const result = await Promise.race([
+            sending,
+            new Promise<never>((_, reject) => setTimeout(reject, 20000, Error('Timed out')).unref()),
+          ]);
           if (!result.data) throw Error('Provider error');
           m.provider = result.data.id;
           m.status = 'Accepted';
@@ -320,7 +349,7 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
               'Alert',
               m.lease,
               'failure:' + m.id,
-              'Email submission failed. Review the outbox.',
+              `We could not email ${nameOf(s, m.lease)}. Call or text them instead. The message was: ${m.text}`,
               Date.now(),
             );
         }

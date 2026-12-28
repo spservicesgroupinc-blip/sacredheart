@@ -1,56 +1,52 @@
-export type PortalMode = 'owner' | 'tenant';
-export type OwnerTab = 'overview' | 'ledger' | 'maintenance' | 'sheets';
-export type TenantTab = 'home' | 'chat' | 'forms';
+import {features} from './features';
 
-export interface PWALaunchIntent {
-  portalMode: PortalMode;
-  tenantToken: string;
+export type OwnerTab = 'rent' | 'repairs' | 'units' | 'ledger' | 'contractors' | 'records';
+export type TenantTab = 'home' | 'report' | 'alerts' | 'chat' | 'forms';
+
+export const ownerTabs: {key: OwnerTab; label: string; on: boolean}[] = [
+  {key: 'rent', label: 'Rent', on: true},
+  {key: 'repairs', label: 'Repairs', on: true},
+  {key: 'units', label: 'Units', on: true},
+  {key: 'ledger', label: 'Ledger', on: features.history || features.notices || features.verification},
+  {key: 'contractors', label: 'Contractors', on: features.contractors},
+  {
+    key: 'records',
+    label: 'Records',
+    on: features.sheets || features.applications || features.inspections || features.vacate || features.history,
+  },
+];
+export const tenantTabs: {key: TenantTab; label: string; on: boolean}[] = [
+  {key: 'home', label: 'Home', on: true},
+  {key: 'report', label: 'Report an issue', on: true},
+  {key: 'alerts', label: 'Alerts', on: true},
+  {key: 'chat', label: 'Messages', on: features.questions},
+  {key: 'forms', label: 'Forms', on: features.applications || features.inspections || features.vacate},
+];
+
+/** Links in older emails and on home screens still open the nearest screen. */
+const moved: Record<string, OwnerTab & string> = {overview: 'units', maintenance: 'repairs', sheets: 'records'};
+const movedForTenants: Record<string, TenantTab & string> = {chat: 'report'};
+
+export interface LaunchIntent {
   ownerTab: OwnerTab;
   tenantTab: TenantTab;
-  openLogPayment: boolean;
+  recordPayment: boolean;
+  ticket: string;
 }
 
-const VALID_OWNER_TABS = new Set<OwnerTab>(['overview', 'ledger', 'maintenance', 'sheets']);
-const VALID_TENANT_TABS = new Set<TenantTab>(['home', 'chat', 'forms']);
-
-/**
- * Parses URL query parameters for PWA App Shortcuts and passwordless tenant deep links:
- * - `/?token=MAYA-101K` -> opens Tenant Portal for that lease
- * - `/?tab=maintenance` -> opens Owner Maintenance Tickets tab
- * - `/?tab=ledger` -> opens Owner Ledger tab
- * - `/?action=log-payment` -> opens Owner Ledger with Log Payment sheet open
- */
-export function parseLaunchIntent(search: string, defaultToken = 'MAYA-101K'): PWALaunchIntent {
+/** Reads `/?tab=repairs`, `/?tab=report&ticket=TKT-1` and `/?action=record-payment`. The signed-in role picks which applies. */
+export function parseLaunchIntent(search: string): LaunchIntent {
   const params = new URLSearchParams(search);
-  const token = (params.get('token') || '').trim();
-  const rawTab = (params.get('tab') || '').trim().toLowerCase();
-  const rawAction = (params.get('action') || '').trim().toLowerCase();
-
-  if (token) {
-    const tenantTab: TenantTab = VALID_TENANT_TABS.has(rawTab as TenantTab)
-      ? (rawTab as TenantTab)
-      : 'home';
-    return {
-      portalMode: 'tenant',
-      tenantToken: token,
-      ownerTab: 'overview',
-      tenantTab,
-      openLogPayment: false,
-    };
-  }
-
-  const openLogPayment = rawAction === 'log-payment';
-  const ownerTab: OwnerTab = VALID_OWNER_TABS.has(rawTab as OwnerTab)
-    ? (rawTab as OwnerTab)
-    : openLogPayment
-      ? 'ledger'
-      : 'overview';
-
+  const tab = (params.get('tab') || '').trim().toLowerCase();
+  const pick = <T extends string>(
+    tabs: {key: T; on: boolean}[],
+    renamed: Record<string, T>,
+    fallback: T,
+  ) => tabs.find((t) => t.on && t.key === tab)?.key ?? tabs.find((t) => t.on && t.key === renamed[tab])?.key ?? fallback;
   return {
-    portalMode: 'owner',
-    tenantToken: defaultToken,
-    ownerTab,
-    tenantTab: 'home',
-    openLogPayment,
+    ownerTab: pick(ownerTabs, moved, 'rent'),
+    tenantTab: pick(tenantTabs, movedForTenants, 'home'),
+    recordPayment: ['record-payment', 'log-payment'].includes((params.get('action') || '').toLowerCase()),
+    ticket: params.get('ticket') || '',
   };
 }

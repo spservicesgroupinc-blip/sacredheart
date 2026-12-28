@@ -14,6 +14,7 @@ import {
   eligible,
   held,
   addEntry,
+  addLateFee,
   settled,
   escalate,
 } from './engine.ts';
@@ -28,35 +29,139 @@ function example() {
   const l = db.leases[0],
     id = l.lease_id;
   const s = init(db, start);
-  run(s, start, true);
+  run(s, start);
   return {s, l, id};
 }
-test('24h hold cannot be extended and penalties stay suspended until a decision', () => {
+test('no late fee without an answer, then exactly one', () => {
   const {s, l, id} = example();
-  const t = chat(s, l, 'I sent $1,200 by Zelle yesterday', start + 4.5 * day)!;
-  assert.equal(t.amount, 1200);
-  chat(s, l, 'I already paid', start + 5 * day);
-  assert.equal(s.cases.length, 1);
-  run(s, start + 5 * day, true);
+  const fees = () => s.db.rent_ledger.filter((e) => e.lease_id === id && e.type === 'Late Fee').length;
+  for (let d = 0; d < 30; d++) run(s, start + d * day);
+  assert.equal(fees(), 0);
   assert.equal(balance(s, id), 2150);
-  assert.ok(held(s, id, start + 5.5 * day - 1));
-  run(s, start + 5.5 * day, true);
-  assert.ok(!held(s, id, start + 5.5 * day));
-  assert.ok(s.mail.some((m) => m.kind === 'Overdue' && m.status === 'Queued'));
-  assert.equal(s.mail.filter((m) => m.key.startsWith('expired:')).length, 1);
-  run(s, start + 6 * day, true);
-  assert.equal(balance(s, id), 2150);
-  decide(s, t.id, 'confirm', start + 6 * day, 1200, 'Zelle');
-  assert.equal(balance(s, id), 950);
-  assert.ok(s.mail.some((m) => m.kind === 'Partial' && m.text.includes('$950.00')));
-  assert.throws(() => decide(s, t.id, 'confirm', start + 6 * day, 1200, 'Zelle'));
+  assert.equal(s.lateFees!.length, 1);
+  assert.equal(new Date(s.lateFees![0].asked).toISOString().slice(0, 10), '2027-01-06');
+  assert.equal(s.mail.filter((m) => m.key.startsWith('ask:')).length, 1);
+  addLateFee(s, s.lateFees![0].key, start + 29 * day);
+  assert.throws(() => addLateFee(s, s.lateFees![0].key, start + 29 * day));
+  run(s, start + 30 * day);
+  assert.equal(fees(), 1);
+  assert.equal(balance(s, id), 2150 + l.late_fee_amount);
 });
-test('full payment cancels stale approvals and duplicates post once', () => {
+test('a payment withdraws the late fee question, and a part payment keeps it', () => {
   const {s, id} = example();
-  s.rules.Overdue = 'Approval';
+  run(s, start + 5 * day);
+  const pay = (entry_id: string, amount: number) =>
+    addEntry(
+      s,
+      {
+        entry_id,
+        lease_id: id,
+        type: 'Payment',
+        date: '2027-01-06',
+        amount,
+        payment_method: 'Zelle',
+        receipt_url: '',
+        notes: '',
+      },
+      start + 5 * day,
+    );
+  pay('p1', 150);
+  assert.equal(s.lateFees!.length, 1);
+  assert.match(s.mail.find((m) => m.kind === 'Partial')!.text, /still owe \$2,000\.00/);
+  const key = s.lateFees![0].key;
+  pay('p2', 2000);
+  assert.equal(s.lateFees!.length, 0);
+  assert.throws(() => addLateFee(s, key, start + 5 * day));
+  const before = s.mail.filter((m) => m.kind === 'Overdue' && m.status !== 'Cancelled').length;
+  for (let d = 6; d < 25; d++) run(s, start + d * day);
+  assert.equal(s.mail.filter((m) => m.kind === 'Overdue' && m.status !== 'Cancelled').length, before);
+});
+const stripeEvent = (id: string, type: string, object: object) => ({id, type, data: {object}}) as unknown as Stripe.Event;
+const paidBy = (id: string, date: string, amount: number, entry_id = 'pay:' + date) =>
+  ({entry_id, lease_id: id, type: 'Payment', date, amount, payment_method: 'Cash', receipt_url: '', notes: ''}) as const;
+test('a refund neither replaces the next rent nor makes paid rent late', () => {
+  const {s, l, id} = example();
+  s.pending.r = {lease: id, cents: 215000, until: start + day, intent: 'pi_1', paid: true};
+  addEntry(s, paidBy(id, '2027-01-01', 2150), start);
+  settlement(s, stripeEvent('e1', 'charge.refunded', {object: 'charge', id: 'ch', payment_intent: 'pi_1', amount_refunded: 10000}), start + 2 * day);
+  l.due_day = 15;
+  for (let d = 2; d < 60; d++) run(s, start + d * day);
+  const rent = s.db.rent_ledger.filter((e) => e.lease_id === id && e.type === 'Charge' && e.date.startsWith('2027-02') && e.amount === 2150);
+  assert.equal(rent.length, 1);
+  assert.ok(!s.lateFees?.some((q) => q.cycle.startsWith('2027-01')));
+});
+test('an old unpaid fee never leads to another fee', () => {
+  const {s, l, id} = example();
+  l.end_date = '2028-01-01';
+  run(s, start + 5 * day);
+  addLateFee(s, s.lateFees![0].key, start + 5 * day);
+  addEntry(s, paidBy(id, '2027-01-07', 2150), start + 6 * day);
+  for (let d = 6; d < 100; d++) {
+    run(s, start + d * day);
+    const today = new Date(start + d * day).toISOString().slice(0, 10);
+    if (today.endsWith('-01')) addEntry(s, paidBy(id, today, 2150), start + d * day);
+  }
+  assert.equal(s.lateFees!.length, 1);
+  assert.equal(balance(s, id), 75);
+  assert.ok(!s.mail.some((m) => m.kind === 'Overdue' && m.at > start + 40 * day && /rent is overdue/.test(m.text)));
+});
+test('a late fee question goes away once its own month is paid', () => {
+  const {s, id} = example();
+  for (let d = 0; d < 33; d++) run(s, start + d * day);
+  assert.deepEqual(s.lateFees!.map((q) => q.cycle), ['2027-01-01']);
+  addEntry(s, paidBy(id, '2027-02-03', 2150), start + 33 * day);
+  assert.equal(s.lateFees!.length, 0);
+  assert.equal(balance(s, id), 2150);
+});
+test('no late fee while an online payment is being confirmed', () => {
+  const {s, id} = example();
+  run(s, start + 5 * day);
+  s.pending.x = {lease: id, cents: 215000, until: start + 9 * day};
+  assert.throws(() => addLateFee(s, s.lateFees![0].key, start + 6 * day), /being confirmed/);
+});
+test('rent is charged once per month even when the server was off, and not before a lease starts', () => {
+  const {s, l, id} = example();
+  l.due_day = 31;
+  const charges = () => s.db.rent_ledger.filter((e) => e.lease_id === id && e.date >= '2027' && e.type === 'Charge').map((e) => e.date);
+  s.db.rent_ledger = [];
+  run(s, start + 95 * day);
+  run(s, start + 95 * day);
+  assert.deepEqual(charges(), ['2027-01-31', '2027-02-28', '2027-03-31'].filter((d) => d <= l.end_date));
+  const other = example();
+  other.s.db.rent_ledger = [];
+  other.l.start_date = '2027-01-15';
+  other.l.end_date = '2028-01-14';
+  run(other.s, start + 20 * day);
+  assert.equal(other.s.db.rent_ledger.length, 0);
+  run(other.s, start + 31 * day);
+  assert.deepEqual(other.s.db.rent_ledger.map((e) => e.date), ['2027-02-01']);
+});
+test('credit is mentioned in the reminder, and an evening payment reaches the next summary', () => {
+  const {s, id} = example();
+  addEntry(s, paidBy(id, '2027-01-02', 3050), start + day);
+  run(s, start + 26 * day);
+  assert.match(s.mail.find((m) => m.kind === 'Upcoming')!.text, /credit of \$900\.00 will be used, so you will owe \$1,250\.00/);
+  const evening = Date.parse('2027-01-28T01:00:00Z');
+  run(s, evening);
+  addEntry(s, paidBy(id, '2027-01-27', 20, 'late'), evening + 7200000);
+  run(s, evening + day);
+  assert.match(s.mail.filter((m) => m.kind === 'Digest').at(-1)!.text, /\$20\.00/);
+});
+test('reminders go out before, on and after the due date', () => {
+  const {s} = example();
+  const kinds: string[] = [];
+  for (let d = 0; d < 31; d++) {
+    const n = s.mail.length;
+    run(s, start + d * day);
+    for (const m of s.mail.slice(d ? n : 0)) if (['Upcoming', 'Due', 'Overdue'].includes(m.kind)) kinds.push(m.kind + d);
+  }
+  assert.deepEqual(kinds, ['Due0', 'Overdue1', 'Overdue8', 'Overdue15', 'Overdue22', 'Upcoming26', 'Overdue29']);
+});
+test('full payment cancels a waiting reminder and duplicates post once', () => {
+  const {s, id} = example();
   run(s, start + day);
   const draft = s.mail.find((m) => m.kind === 'Overdue')!;
-  assert.equal(draft.status, 'Approval');
+  assert.equal(draft.status, 'Queued');
   const row = {
     entry_id: 'a',
     lease_id: id,
@@ -72,36 +177,30 @@ test('full payment cancels stale approvals and duplicates post once', () => {
   assert.equal(balance(s, id), 0);
   assert.equal(draft.status, 'Cancelled');
   assert.equal(s.mail.filter((m) => m.kind === 'Receipt').length, 1);
-  run(s, start + 6 * day, true);
+  run(s, start + 6 * day);
   assert.equal(balance(s, id), 0);
 });
-test('unverified claims are scoped and formal notices cannot pass an active hold', () => {
-  const {s, id, l} = example();
+test('hidden automations stay quiet', () => {
+  const {s, l} = example();
+  l.end_date = '2027-01-31';
   chat(s, l, 'I paid cash', start);
-  queue(s, 'Pay or Quit', id, 'formal', 'review', start);
-  assert.equal(eligible(s, s.mail.at(-2)!, start), false);
-  const other = createSeedDatabase().leases[1];
-  s.db.leases.push(other);
-  const v = view(s, other.lease_id);
-  assert.equal(v.cases.length, 0);
-  assert.ok(v.db.rent_ledger.every((e) => e.lease_id === other.lease_id));
-  assert.throws(() => view(s, 'bad'));
-  decide(s, claim(s, id)!.id, 'reject', start + day);
-  run(s, start + 5 * day, true);
-  run(s, start + 5 * day, true);
-  assert.equal(balance(s, id), 2150 + l.late_fee_amount);
+  for (let d = 0; d < 28; d++) run(s, start + d * day);
+  assert.ok(!s.mail.some((m) => ['Renewal', 'Pay or Quit'].includes(m.kind)));
+  assert.ok(!s.mail.some((m) => /^(stale|expired|review):/.test(m.key)));
+  // A claim in an old chat no longer pauses reminders.
+  assert.ok(s.mail.some((m) => m.kind === 'Overdue'));
 });
 test('zero fees, disabled email, leap day and short month handling', () => {
   const {s, l, id} = example();
   l.late_fee_amount = 0;
   s.rules.Overdue = 'Disabled';
-  run(s, start + day, true);
-  run(s, start + 7 * day, true);
+  run(s, start + day);
+  run(s, start + 7 * day);
   assert.equal(balance(s, id), 2150);
   assert.ok(!s.mail.some((m) => m.kind === 'Overdue'));
   l.end_date = '2029-01-01';
   run(s, Date.parse('2028-02-25T15:00Z'));
-  assert.ok(s.mail.some((m) => m.kind === 'Upcoming' && m.text.includes('2028-03-01')));
+  assert.ok(s.mail.some((m) => m.kind === 'Upcoming' && m.text.includes('Mar 1, 2028')));
 });
 test('balance lookup, follow-up, unrelated complaint and emergency fallback', () => {
   const {s, l} = example();
@@ -127,7 +226,7 @@ test('chat replies: repairs are recognised, being broke is not a repair, refs ar
   assert.equal(chat(s, l, 'how much?', start, '', '', undefined, 'ref-12345'), undefined);
   const [sent, reply] = s.chats[id].slice(-2);
   assert.equal(sent.ref, 'ref-12345');
-  assert.match(reply.text, /^You owe \$2150\.00/);
+  assert.match(reply.text, /^You owe \$2,150\.00/);
 });
 test('decided replies skip the AI wait, and a late AI emergency is raised once', () => {
   const {s, l, id} = example();

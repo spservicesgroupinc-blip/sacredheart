@@ -1,11 +1,13 @@
 import type {Express, Request} from 'express';
 import express from 'express';
+import type Stripe from 'stripe';
 import fs from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createSeedDatabase} from '../src/data/seedDatabase.ts';
 import {
   addEntry,
+  balance,
   chat,
   emergency,
   claim,
@@ -18,22 +20,38 @@ import {
   requireThat,
   run,
   uid,
+  day,
+  addLateFee,
   settled,
   escalate,
   type State,
 } from './engine.ts';
-import {providers} from './providers.ts';
+import {providers, settlement} from './providers.ts';
+import {features} from '../src/lib/features.ts';
+import {
+  acknowledge,
+  applySort,
+  followUp,
+  issuesFor,
+  reply,
+  report,
+  setRepair,
+  type Sorted,
+} from './issues.ts';
 import {sheetUrl, readSheetExport} from './sheet.ts';
 
+const RENT = ['Upcoming', 'Due', 'Overdue', 'Fee'];
+const unsent = ['Cancelled', 'Approval', 'Review only', 'Reviewed'];
+const internal = ['Alert', 'Backup', 'Digest'];
 export function view(s: State, role: string) {
-  if (role === 'owner') return s;
+  if (role === 'owner') return {...s, issues: [], alerts: []};
   const own = (x: {lease_id: string}) => x.lease_id === role;
   const l = s.db.leases.find(own);
   requireThat(l, 'Unknown lease');
   const db = {
     leases: [{...l, tenant_token: 'current'}],
     properties_units: s.db.properties_units.filter(
-      (u) => u.unit_id === l.unit_id || u.status === 'Vacant',
+      (u) => u.unit_id === l.unit_id || (features.applications && u.status === 'Vacant'),
     ),
     rent_ledger: s.db.rent_ledger.filter(own).map((e) => ({...e, notes: ''})),
     maintenance_tickets: [],
@@ -45,23 +63,83 @@ export function view(s: State, role: string) {
   };
   return {
     db,
-    chats: {[role]: s.chats[role] || []},
-    cases: s.cases
-      .filter((c) => c.lease === role)
-      .map(({id, lease, subject, category, status, created, closed}) => ({
-        id,
-        lease,
-        subject,
-        category,
-        status,
-        created,
-        closed,
-      })),
+    issues: issuesFor(s, role),
+    alerts: s.mail
+      .filter((m) => m.lease === role && !internal.includes(m.kind) && !unsent.includes(m.status))
+      .map((m) => ({
+        id: m.id,
+        at: m.at,
+        text: m.text,
+        ticket: m.ticket,
+        kind: RENT.includes(m.kind)
+          ? 'Rent'
+          : ['Receipt', 'Partial'].includes(m.kind)
+            ? 'Receipt'
+            : m.ticket
+              ? 'Repair'
+              : 'Account',
+      }))
+      .reverse(),
+    chats: features.questions ? {[role]: s.chats[role] || []} : {},
+    cases: features.questions
+      ? s.cases
+          .filter((c) => c.lease === role)
+          .map(({id, lease, subject, category, status, created, closed}) => ({
+            id,
+            lease,
+            subject,
+            category,
+            status,
+            created,
+            closed,
+          }))
+      : [],
   };
 }
+/** Sample data that has already lived through its last three weeks, so there is something to see. */
+function demoState(now = Date.now()) {
+  const from = now - 21 * day;
+  const s = init(createSeedDatabase(), Date.parse(date(from).slice(0, 7) + '-01T18:00:00Z'));
+  const live = (at: number) => {
+    run(s, at);
+    for (const m of s.mail) if (m.status === 'Queued') m.status = 'Preview';
+  };
+  for (let at = from; at < now; at += day) {
+    // Morning for reminders, evening for the daily summary.
+    for (const hour of ['15:00', '01:00']) {
+      const when = Date.parse(date(at) + 'T' + hour + 'Z') + (hour === '01:00' ? day : 0);
+      if (when < now) live(when);
+    }
+  }
+  live(now);
+  return s;
+}
+/** Each action that belongs to something hidden. The server refuses it, whatever the screen shows. */
+const hidden: Record<string, keyof typeof features> = {
+  chat: 'questions',
+  decision: 'verification',
+  inspection: 'inspections',
+  vacate: 'vacate',
+  ackVacate: 'vacate',
+  application: 'applications',
+  applicationStatus: 'applications',
+  notice: 'notices',
+  settings: 'history',
+  lead: 'history',
+  mail: 'history',
+  dismissReview: 'history',
+  preview: 'history',
+  reset: 'history',
+  vendor: 'contractors',
+  block: 'pauseControl',
+};
+const AI_WAIT_MS = 4000;
+class Refused extends Error {}
 export function setup(
   app: Express,
   ask: (text: string, summary: string, photo: string) => Promise<any>,
+  /** Sorts a repair report by urgency and may suggest one question. */
+  sort: (conversation: string, photo: string) => Promise<Sorted | undefined>,
 ) {
   const env = process.env;
   const live = env.PM_MODE === 'managed';
@@ -80,7 +158,9 @@ export function setup(
   const row = db.prepare('select data from portfolio where id=1').get();
   const s: State = row
     ? JSON.parse(String(row.data))
-    : init(live ? JSON.parse(fs.readFileSync(env.PM_IMPORT_FILE!, 'utf8')) : createSeedDatabase());
+    : live
+      ? init(JSON.parse(fs.readFileSync(env.PM_IMPORT_FILE!, 'utf8')))
+      : demoState();
   requireThat(Array.isArray(s.db.leases) && Array.isArray(s.db.rent_ledger));
   for (const table of Object.keys(createSeedDatabase()))
     requireThat(Array.isArray(s.db[table as keyof typeof s.db]), 'Missing table: ' + table);
@@ -124,8 +204,8 @@ export function setup(
   const provider = providers(app, s, save, live);
   delivery = provider.delivery;
   save();
-  const fees = live && env.PM_APPROVED_FEES === 'yes';
-  const scheduled = live && env.PM_SCHEDULE === 'yes';
+  // The demo runs on its own too. It has no email or payment provider to reach.
+  const scheduled = !live || env.PM_SCHEDULE === 'yes';
   if (live && !provider.delivery)
     for (const m of s.mail) if (m.status === 'Queued') m.status = 'Preview';
   if (live && provider.delivery)
@@ -133,7 +213,7 @@ export function setup(
       if (m.status === 'Queued' && !m.tries && m.at < Date.now() - 86400000) m.status = 'Review only';
   const tick = () => {
     if (scheduled) {
-      run(s, Date.now(), fees);
+      run(s, Date.now());
       save();
     }
     void provider.flush().catch(() => console.error('Outbox requires review'));
@@ -144,12 +224,15 @@ export function setup(
   const sessions = new Map<string, {role: string; expires: number}>();
   const attempts = new Map<string, {at: number; n: number}>();
   function role(req: Request) {
-    if (!live)
-      return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
-        ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname)
-        ? 'owner'
-        : '';
-    const session = sessions.get(req.get('authorization') || '');
+    const token = req.get('authorization') || '';
+    if (!live) {
+      const local =
+        ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname);
+      if (!local) return '';
+      if (!token) return 'owner';
+    }
+    const session = sessions.get(token);
     return session && session.expires > Date.now() ? session.role : '';
   }
   app.use('/api', (req, res, next) => {
@@ -176,13 +259,24 @@ export function setup(
       sessions.delete(req.get('authorization') || '');
       return void res.json({ok: true});
     }
-    if (req.path === '/ai/triage' && live)
-      return void res.status(403).json({error: 'Use signed-in chat'});
+    if (req.path === '/demo-session' && !live && req.method === 'POST') {
+      const lease = req.body?.lease;
+      if (who !== 'owner' || !s.db.leases.some((l) => l.lease_id === lease))
+        return void res.sendStatus(403);
+      const token = uid();
+      sessions.set(token, {role: lease, expires: Date.now() + 8 * 3600000});
+      return void res.json({token});
+    }
+    next();
+  });
+  // On the route itself, so letter case or a trailing slash cannot slip past.
+  app.use('/api/ai/triage', (_req, res, next) => {
+    if (live || !features.questions) return void res.status(403).json({error: 'This is turned off'});
     next();
   });
   const deployment = sheetUrl(env);
   app.post('/api/gas/proxy', async (req, res) => {
-    if (role(req) !== 'owner' || (req.body?.gasUrl && req.body.gasUrl !== deployment)) {
+    if (!features.sheets || role(req) !== 'owner' || (req.body?.gasUrl && req.body.gasUrl !== deployment)) {
       return void res.status(403).json({error: 'Only the configured owner export is available.'});
     }
     if (!live) return void res.status(403).json({error: 'Sheet exports are off in demo mode.'});
@@ -202,7 +296,7 @@ export function setup(
     role: who,
     live,
     scheduled,
-    fees,
+    fees: true,
     online: provider.online,
     delivery: provider.delivery,
     today: date(Date.now()),
@@ -215,8 +309,20 @@ export function setup(
     try {
       requireThat(typeof a.id === 'string' && /^[a-z0-9-]{8,80}$/i.test(a.id));
       const key = who + ':' + a.id;
-      if (s.seen.includes(key)) return void res.json(snapshot(who));
+      if (s.seen.includes(key)) {
+        // The first answer was lost on the way. Say again where the report or receipt is.
+        const first = a.ref && s.cases.find((c) => c.lease === who && c.messages?.[0]?.ref === a.ref);
+        return void res.json({
+          ...snapshot(who),
+          ...(a.type === 'report' && first && {ticket: first.id}),
+          ...(a.type === 'demoPay' && {entry: 'stripe:' + key}),
+        });
+      }
       const owner = who === 'owner';
+      if (Object.hasOwn(hidden, a.type) && !features[hidden[a.type]])
+        throw new Refused('This is turned off');
+      if (!owner && a.lease !== undefined && a.lease !== who)
+        throw new Refused('That is not your account');
       const lease = owner ? a.lease : who;
       const l = s.db.leases.find((l) => l.lease_id === lease);
       if (owner && live && ['chat', 'inspection', 'vacate', 'application'].includes(a.type))
@@ -224,6 +330,66 @@ export function setup(
       if (a.type === 'checkout') {
         requireThat(!owner && l);
         return void res.json({url: await provider.checkout(lease)});
+      }
+      if (a.type === 'report' || a.type === 'reply') {
+        if (owner || !l) throw new Refused('Only a tenant can do this');
+        requireThat(a.ref === undefined || (typeof a.ref === 'string' && /^[a-z0-9-]{8,80}$/i.test(a.ref)));
+        const c =
+          a.type === 'report'
+            ? report(s, l, a.text, a.photos ?? [], now, a.ref, provider.delivery)
+            : reply(s, who, a.ticket, a.text, now, a.ref, a.photos ?? [], provider.delivery);
+        // Saved and alerted before anything slow happens.
+        s.seen.push(key);
+        save();
+        void provider.flush().catch(() => console.error('Email queue paused'));
+        if (!c.danger) {
+          const words = c.messages!.map((m) => (m.role === 'tenant' ? 'Tenant: ' : 'Asked: ') + m.text);
+          const sorted = sort(words.join('\n'), c.messages![0].photos?.[0] ?? '')
+            .then((result) => {
+              applySort(s, c.id, result, Date.now(), now, provider.delivery);
+              save();
+              void provider.flush().catch(() => console.error('Email queue paused'));
+              return result;
+            })
+            .catch(() => undefined);
+          const quick = await Promise.race([
+            sorted,
+            new Promise<undefined>((resolve) => setTimeout(resolve, AI_WAIT_MS, undefined)),
+          ]);
+          followUp(s, c.id, quick?.question, Date.now());
+          save();
+        }
+        return void res.json({...snapshot(who), ticket: c.id});
+      }
+      if (a.type === 'demoPay') {
+        // Stands in for Stripe's own page and its signed event. The ledger code is the real one.
+        if (live || owner || !l) throw new Refused('Only for the demo');
+        const cents = Math.round(balance(s, who) * 100);
+        requireThat(!l.block_online_payments, 'Online payments are paused. Contact your landlord.');
+        requireThat(cents > 0 && cents === a.cents, 'Your balance changed. Check it and try again.');
+        const ref = key;
+        s.pending[ref] = {lease: who, cents, until: now + 3600000};
+        settlement(
+          s,
+          {
+            id: 'demo:' + ref,
+            type: 'checkout.session.completed',
+            data: {
+              object: {
+                object: 'checkout.session',
+                metadata: {pmRef: ref},
+                currency: 'usd',
+                amount_total: cents,
+                payment_intent: 'demo_' + ref,
+                payment_status: 'paid',
+              },
+            },
+          } as unknown as Stripe.Event,
+          now,
+        );
+        s.seen.push(key);
+        save();
+        return void res.json({...snapshot(who), entry: 'stripe:' + ref});
       }
       if (a.type === 'chat') {
         requireThat(l && (!live || !owner));
@@ -299,21 +465,27 @@ export function setup(
         switch (a.type) {
           case 'entry':
             requireThat(
-              l && ['Payment', 'Charge', 'Credit'].includes(a.data.type) && a.data.date <= date(now),
-              'Use a valid payment, charge or credit.',
+              l &&
+                (a.data.type === 'Payment' ||
+                  (features.manualCharges && ['Charge', 'Credit'].includes(a.data.type))) &&
+                a.data.date <= date(now),
+              'Record a payment dated today or earlier.',
             );
             requireThat(
-              a.data.type !== 'Payment' || !claim(s, lease),
+              a.data.type !== 'Payment' || ['Cash', 'Check', 'Zelle'].includes(a.data.payment_method),
+              'Choose cash, check or Zelle.',
+            );
+            requireThat(
+              !features.verification || a.data.type !== 'Payment' || !claim(s, lease),
               'Confirm or reject the open verification ticket first.',
             );
-            requireThat(
-              a.data.type !== 'Payment' ||
-                !Object.values(s.pending).some(
-                  (p) => p.lease === lease && !p.failed && !p.paid && p.until > now,
-                ),
-              'Online payment pending',
-            );
             addEntry(s, {...a.data, lease_id: lease, entry_id: key}, now);
+            break;
+          case 'lateFee':
+            addLateFee(s, a.key, now);
+            break;
+          case 'ack':
+            acknowledge(s, a.ticket, now);
             break;
           case 'block':
             requireThat(l);
@@ -351,7 +523,7 @@ export function setup(
           case 'preview': {
             const copy = structuredClone(s);
             requireThat(/^\d{4}-\d\d-\d\d$/.test(a.date));
-            run(copy, Date.parse(a.date + 'T18:00:00Z'), fees);
+            run(copy, Date.parse(a.date + 'T18:00:00Z'));
             const rows = copy.db.rent_ledger.slice(s.db.rent_ledger.length);
             const messages = copy.mail.slice(s.mail.length);
             return void res.json({
@@ -378,26 +550,11 @@ export function setup(
             m.status = 'Reviewed';
             break;
           }
-          case 'repair': {
-            const t = s.db.maintenance_tickets.find((t) => t.ticket_id === a.ticket);
-            requireThat(t && ['Dispatched', 'Resolved', 'New', 'Needs Approval'].includes(a.status));
-            const c = s.cases.find((c) => c.id === a.ticket && !c.closed);
-            if (c && a.status === 'Resolved') decide(s, c.id, 'resolve', now);
-            else if (t.status !== a.status)
-              queue(
-                s,
-                'Update',
-                t.lease_id,
-                key,
-                'Repair status recorded by management: ' + a.status + '.',
-                now,
-                t.ticket_id,
-              );
-            if (c) c.status = a.status;
-            t.status = a.status;
-            t.assigned_vendor = a.vendor ?? t.assigned_vendor;
+          case 'repair':
+            setRepair(s, a.ticket, a.status, now);
+            if (features.contractors && a.vendor !== undefined)
+              s.db.maintenance_tickets.find((t) => t.ticket_id === a.ticket)!.assigned_vendor = a.vendor;
             break;
-          }
           case 'vendor':
             s.db.vendors.push({...a.data, vendor_id: uid()});
             break;
@@ -409,7 +566,7 @@ export function setup(
             break;
           case 'reset':
             requireThat(!live);
-            Object.assign(s, init(createSeedDatabase()));
+            Object.assign(s, demoState());
             break;
           default:
             throw Error('Unknown action');
@@ -424,7 +581,7 @@ export function setup(
       void provider.flush().catch(() => console.error('Email queue paused'));
     } catch (e) {
       res
-        .status(400)
+        .status(e instanceof Refused ? 403 : 400)
         .json({
           error:
             e instanceof Error && !(e instanceof TypeError) ? e.message : 'Could not save the request',

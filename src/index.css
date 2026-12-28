@@ -14,7 +14,7 @@
   --c-body: #2f2c29;
   --c-subtext: #65665e;
   --c-hairline: #deded8;
-  --c-control: #a7a8a0;
+  --c-control: #85867e;
   --c-brand: #ff772e;
   --c-brand-pressed: #ff7d26;
   --c-brand-soft: #ffebdf;
@@ -34,6 +34,9 @@
   --c-warning-soft: #fff5c2;
   --c-danger: #b3102a;
   --c-danger-soft: #fde8eb;
+  /* Emergency panels: the same solid red in light and dark. */
+  --c-emergency: #b3102a;
+  --c-on-emergency: #ffffff;
   --c-info: #1d4ed8;
   --c-info-soft: #e8effd;
   --c-scrim: rgb(20 19 18 / 0.6);
@@ -132,6 +135,8 @@
   --color-warning-soft: var(--c-warning-soft);
   --color-danger: var(--c-danger);
   --color-danger-soft: var(--c-danger-soft);
+  --color-emergency: var(--c-emergency);
+  --color-on-emergency: var(--c-on-emergency);
   --color-info: var(--c-info);
   --color-info-soft: var(--c-info-soft);
 

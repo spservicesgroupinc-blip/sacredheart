@@ -1,9 +1,14 @@
 import React, {useEffect, useRef, useState} from 'react';
 import App from './App';
 import type {State, Case} from '../automation/engine';
+import type {Issue} from '../automation/issues';
 import {buttonClass, inputClass} from './components/ui/controls';
 
+export type Alert = {id: string; at: number; text: string; ticket?: string; kind: string};
 export type Portfolio = State & {
+  /** A tenant's own repairs and messages. Empty for the landlord, who gets the full records. */
+  issues: Issue[];
+  alerts: Alert[];
   role: string;
   sheetUrl?: string;
   live: boolean;
@@ -13,7 +18,12 @@ export type Portfolio = State & {
   fees: boolean;
   today: string;
 };
-export type Send = (type: string, fields?: Record<string, unknown>) => Promise<any>;
+export type Send = (
+  type: string,
+  fields?: Record<string, unknown>,
+  /** Shows the problem next to what was being done, instead of across the top. */
+  onProblem?: (message: string) => void,
+) => Promise<any>;
 let token = sessionStorage.getItem('pm.session') || '';
 async function request(path: string, body?: object) {
   const r = await fetch('/api/' + path, {
@@ -35,13 +45,38 @@ export function PortfolioRoot() {
   const [login, ask] = useState(false);
   const version = useRef(0);
   const waiting = useRef(new Map<string, string>());
+  const loaded = useRef(false);
+  loaded.current = !!p;
   function problem(e: Error) {
     if (e.message === 'Sign in required') {
-      ask(true);
-      set(undefined);
+      // The app stays open behind the sign-in form, so a half-written report is not lost.
+      // An old demo session ends when the server restarts. Without it the demo opens again.
+      request('portfolio').then(set, () => ask(true));
+      return;
     }
     fail(e.message);
   }
+  /** Demo only: the server itself limits what the tenant view can load. */
+  const switchView = async (lease?: string) => {
+    version.current++;
+    try {
+      const from = token;
+      token = '';
+      try {
+        if (lease) token = (await request('demo-session', {lease})).token;
+      } catch (e) {
+        token = from;
+        throw e;
+      }
+      sessionStorage.setItem('pm.session', token);
+      const next = await request('portfolio');
+      version.current++;
+      history.replaceState({}, '', '/');
+      set(next);
+    } catch (e) {
+      problem(e as Error);
+    }
+  };
   useEffect(() => {
     const refresh = async () => {
       const v = version.current;
@@ -50,14 +85,16 @@ export function PortfolioRoot() {
         const data = await request('portfolio');
         if (v === version.current) set(data);
       } catch (e) {
-        problem(e as Error);
+        // The offline notice already covers a lost signal.
+        if (!(e instanceof TypeError && loaded.current)) problem(e as Error);
       }
     };
     refresh();
     const interval = setInterval(refresh, 20000);
     return () => clearInterval(interval);
   }, [login]);
-  const send: Send = async (type, fields = {}) => {
+  const send: Send = async (type, fields = {}, onProblem) => {
+    const session = token;
     const signature = JSON.stringify([type, fields]);
     const id = waiting.current.get(signature) || crypto.randomUUID();
     waiting.current.set(signature, id);
@@ -66,17 +103,26 @@ export function PortfolioRoot() {
       const result = await request('action', {...fields, type, id});
       waiting.current.delete(signature);
       version.current++;
+      // The view was switched while this was on its way: it belongs to someone else's screen.
+      if (session !== token) return null;
       if (result.db) set(result);
       fail('');
       return result;
     } catch (e) {
       // A message that fails says so in the conversation, beside the message itself.
-      if (type !== 'chat' || (e as Error).message === 'Sign in required') problem(e as Error);
+      const message =
+        e instanceof TypeError ? 'No connection. Check your signal and try again.' : (e as Error).message;
+      if (session !== token && token) return null;
+      if (message === 'Sign in required') {
+        onProblem?.('Your session ended. Close this and sign in again.');
+        problem(e as Error);
+      }
+      else if (onProblem) onProblem(message);
+      else if (!['chat', 'report', 'reply'].includes(type)) fail(message);
       return null;
     }
   };
-  if (!p)
-    return (
+  const gate = (
       <main className="mx-auto max-w-md space-y-5 px-5 py-16 text-body">
         <h1 className="text-title">Sacred Heart Apartments</h1>
         {login ? (
@@ -87,6 +133,10 @@ export function PortfolioRoot() {
               try {
                 token = (await request('login', {key: new FormData(e.currentTarget).get('key')})).token;
                 sessionStorage.setItem('pm.session', token);
+                // Load the new account before the form lifts, so nobody else's screen shows.
+                const next = await request('portfolio');
+                version.current++;
+                set(next);
                 ask(false);
                 fail('');
               } catch {
@@ -106,9 +156,10 @@ export function PortfolioRoot() {
         {error && <p role="alert">{error}</p>}
       </main>
     );
+  if (!p) return gate;
   return (
     <>
-      {error && (
+      {error && !login && (
         <button
           role="alert"
           className="fixed top-2 left-1/2 z-[100] max-w-lg -translate-x-1/2 bg-danger p-4 text-surface"
@@ -117,7 +168,10 @@ export function PortfolioRoot() {
           {error} <span className="underline">Dismiss</span>
         </button>
       )}
-      <App p={p} send={send} />
+      {login && <div className="fixed inset-0 z-50 overflow-y-auto bg-canvas">{gate}</div>}
+      <div inert={login}>
+        <App key={p.role} p={p} send={send} switchView={switchView} />
+      </div>
     </>
   );
 }

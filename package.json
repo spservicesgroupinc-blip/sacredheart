@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test src/lib/pmEngine.test.ts automation/engine.test.ts"
+    "test": "node --import tsx --test src/lib/pmEngine.test.ts automation/engine.test.ts automation/issues.test.ts automation/access.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "^6.0.1",

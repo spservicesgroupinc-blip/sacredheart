@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
+import {parseSort, SORT_PROMPT} from './src/lib/issueSort.ts';
 import {OPENROUTER_FREE_MODEL, parseTriageJsonResponse} from './src/lib/aiTriageParser.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -108,6 +109,28 @@ async function startServer() {
       {role:'user',content:photo?[{type:'text',text},{type:'image_url',image_url:{url:photo}}]:text}
     ],true);
     if(result.ok)return parseTriageJsonResponse(extractAssistantText(result.data));
+  }, async (conversation, photo) => {
+    const {apiKey, model, referer} = getOpenRouterConfig();
+    if (!isApiKeyConfigured(apiKey)) return;
+    const result = await callOpenRouter(
+      apiKey,
+      model,
+      referer,
+      [
+        {role: 'system', content: SORT_PROMPT},
+        {
+          role: 'user',
+          content: photo
+            ? [
+                {type: 'text', text: conversation},
+                {type: 'image_url', image_url: {url: photo}},
+              ]
+            : conversation,
+        },
+      ],
+      true,
+    );
+    if (result.ok) return parseSort(extractAssistantText(result.data));
   });
 
   // Health check

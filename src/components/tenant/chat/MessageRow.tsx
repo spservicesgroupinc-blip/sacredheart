@@ -26,7 +26,8 @@ export const MessageRow: React.FC<MessageRowProps> = ({
 }) => {
   const {message, outgoing, heading, first, last} = entry;
   const mine = message.role === 'tenant';
-  const caption = message.photoDataUrl && message.text === PHOTO_ONLY ? '' : message.text;
+  const photos = message.photos ?? (message.photoDataUrl ? [message.photoDataUrl] : []);
+  const caption = photos.length && message.text === PHOTO_ONLY ? '' : message.text;
 
   return (
     <li className={first ? 'mt-3' : 'mt-0.5'}>
@@ -38,9 +39,9 @@ export const MessageRow: React.FC<MessageRowProps> = ({
           }`}
         >
           <span className="sr-only">{mine ? 'You: ' : 'Assistant: '}</span>
-          {message.photoDataUrl && (
-            <img src={message.photoDataUrl} alt={mine ? 'Photo you sent' : 'Photo'} className="bubble-photo" />
-          )}
+          {photos.map((src, i) => (
+            <img key={i} src={src} alt={mine ? 'Photo you sent' : 'Photo'} className="bubble-photo" />
+          ))}
           {caption && <p className="px-4 py-2 whitespace-pre-line">{caption}</p>}
         </div>
 

@@ -6,6 +6,7 @@ export interface Outgoing {
   lease: string;
   text: string;
   photo?: string;
+  photos?: string[];
   ticket?: string;
   timestamp: string;
   status: 'sending' | 'failed';
@@ -18,16 +19,16 @@ const SHORTEST_REPLY_MS = 700;
  * Messages that are on screen but not finished. They live above the chat screen, so
  * leaving it does not lose one. Each waits its turn, which keeps the order they were sent in.
  */
-export function useOutbox(send: Send) {
+export function useOutbox(send: Send, action: 'reply' | 'chat' = 'reply') {
   const [items, setItems] = useState<Outgoing[]>([]);
   const line = useRef(Promise.resolve());
 
   const post = (item: Outgoing) => {
     setItems((all) => [...all.filter((i) => i.ref !== item.ref), item]);
     line.current = line.current.then(async () => {
-      const {ref, lease, text, photo, ticket} = item;
+      const {ref, lease, text, photo, photos, ticket} = item;
       const [saved] = await Promise.all([
-        send('chat', {ref, lease, text, photo, ticket}),
+        send(action, {ref, lease, text, photo, photos, ticket}),
         new Promise((resolve) => setTimeout(resolve, SHORTEST_REPLY_MS)),
       ]);
       setItems((all) =>
@@ -40,7 +41,7 @@ export function useOutbox(send: Send) {
 
   return {
     items,
-    send: (message: Pick<Outgoing, 'lease' | 'text' | 'photo' | 'ticket'>) =>
+    send: (message: Pick<Outgoing, 'lease' | 'text' | 'photo' | 'photos' | 'ticket'>) =>
       post({
         ...message,
         ref: crypto.randomUUID(),

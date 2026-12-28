@@ -173,6 +173,7 @@ export interface ChatMessage {
   role: 'tenant' | 'assistant';
   text: string;
   photoDataUrl?: string;
+  photos?: string[];
   timestamp: string;
   triage?: AITriageResult;
   createdTicketId?: string;

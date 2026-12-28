@@ -15,7 +15,7 @@ interface ComposerProps {
   onClearAbout: () => void;
   onSend: (text: string, photo?: string) => void;
   /** Lets a suggestion fill the box. Empty text only moves focus there. */
-  fill: React.RefObject<((text: string) => void) | null>;
+  fill?: React.RefObject<((text: string) => void) | null>;
 }
 
 export const Composer: React.FC<ComposerProps> = ({lease, about, onClearAbout, onSend, fill}) => {
@@ -34,10 +34,11 @@ export const Composer: React.FC<ComposerProps> = ({lease, about, onClearAbout, o
     el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
   }, [lease, text, photo]);
 
-  fill.current = (value) => {
-    if (value) setText(value);
-    box.current?.focus();
-  };
+  if (fill)
+    fill.current = (value) => {
+      if (value) setText(value);
+      box.current?.focus();
+    };
 
   const submit = () => {
     if (!ready) return;
@@ -113,7 +114,7 @@ export const Composer: React.FC<ComposerProps> = ({lease, about, onClearAbout, o
             ref={box}
             rows={1}
             name="message"
-            maxLength={3000}
+            maxLength={1000}
             autoComplete="off"
             enterKeyHint={window.matchMedia('(pointer: coarse)').matches ? 'enter' : 'send'}
             aria-label="Message"

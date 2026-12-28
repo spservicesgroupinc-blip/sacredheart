@@ -24,7 +24,7 @@ export const labelClass = 'mb-1 block text-label font-medium text-heading';
 const TONES = {
   neutral: 'bg-neutral text-heading',
   waiting: 'bg-primary text-on-primary',
-  danger: 'bg-danger text-surface',
+  danger: 'bg-emergency text-on-emergency',
 };
 
 export const Badge: React.FC<{tone: keyof typeof TONES; children: React.ReactNode}> = ({

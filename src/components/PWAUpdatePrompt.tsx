@@ -44,7 +44,7 @@ export const PWAUpdatePrompt: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="update-prompt no-print fixed right-4 bottom-36 left-4 z-30 flex animate-stagger-in items-center justify-between gap-4 rounded-control border border-control bg-surface py-2 pr-2 pl-4 sm:right-auto sm:max-w-sm md:right-6 md:bottom-6 md:left-auto"
+      className="update-prompt no-print flex shrink-0 items-center justify-between gap-4 border-b border-hairline bg-surface px-4 py-1 md:ml-(--rail)"
     >
       <div className="min-w-0">
         <p className="text-label font-semibold text-heading">

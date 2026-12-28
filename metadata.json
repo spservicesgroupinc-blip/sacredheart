@@ -1,6 +1,6 @@
 {
   "name": "Sacred Heart Apartments",
-  "description": "Installable property management PWA for owner-operator landlords with automated rent ledger, PDF notices, self-service tenant portal, and multimodal AI maintenance triage.",
+  "description": "Pay rent, report an issue and see alerts for Sacred Heart Apartments.",
   "requestFramePermissions": [
     "camera"
   ],

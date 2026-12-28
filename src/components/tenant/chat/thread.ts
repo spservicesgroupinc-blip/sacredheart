@@ -48,6 +48,7 @@ export function buildThread(messages: ChatMessage[], outbox: Outgoing[], now = n
           role: 'tenant' as const,
           text: outgoing.text,
           photoDataUrl: outgoing.photo,
+          photos: outgoing.photos,
           timestamp: outgoing.timestamp,
         },
       })),

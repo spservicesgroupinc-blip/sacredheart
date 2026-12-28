@@ -22,12 +22,6 @@
   }
 }
 
-/* Keep the update notice off the newest message. */
-.chat-shell .update-prompt {
-  top: 9rem;
-  bottom: auto;
-}
-
 .bubble {
   max-width: min(80%, 34rem);
   overflow: hidden;

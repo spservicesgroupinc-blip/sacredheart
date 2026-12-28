@@ -3,47 +3,61 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, {useEffect, useMemo, useState} from 'react';
-import {
-  MoveInspection,
-  NoticeLogEntry,
-  PropertyUnit,
-  RentalApplication,
-  RentEngineRunReport,
-  RentLedgerEntry,
-  TicketStatus,
-  VacateNotice,
-  Vendor,
-} from './types/pm';
-import {todayIso} from './lib/dates';
-import {calculatePortfolioKPIs} from './lib/pmEngine';
-import {OwnerTab, parseLaunchIntent, PortalMode, TenantTab} from './lib/pwaNavigation';
-import {inputClass} from './components/ui/controls';
+import React, {lazy, Suspense, useEffect, useRef, useState} from 'react';
+import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
+import {UnitDetailSheet} from './components/modals/UnitDetailSheet';
+import {OfflineIndicator} from './components/OfflineIndicator';
+import {OwnerRent} from './components/owner/OwnerRent';
+import {isWaiting, OwnerRepairs} from './components/owner/OwnerRepairs';
+import {OwnerUnits} from './components/owner/OwnerUnits';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {PWAUpdatePrompt} from './components/PWAUpdatePrompt';
-import {OfflineIndicator} from './components/OfflineIndicator';
-import {OwnerOverview} from './components/owner/OwnerOverview';
-import {OwnerLedgerView} from './components/owner/OwnerLedgerView';
-import {OwnerMaintenanceView} from './components/owner/OwnerMaintenanceView';
-import {OwnerSheetsAndFormsView} from './components/owner/OwnerSheetsAndFormsView';
-import {TenantHomeView} from './components/tenant/TenantHomeView';
-import {TenantChat} from './components/tenant/chat/TenantChat';
-import {useOutbox} from './hooks/useOutbox';
-import {TenantFormsView} from './components/tenant/TenantFormsView';
-import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
-import {NoticePreviewModal} from './components/modals/NoticePreviewModal';
-import {UnitDetailSheet} from './components/modals/UnitDetailSheet';
+import {DemoPayment} from './components/tenant/DemoPayment';
+import {IssueThread} from './components/tenant/issues/IssueThread';
+import {clearReportDraft, ReportIssue} from './components/tenant/issues/ReportIssue';
+import {TenantAlerts} from './components/tenant/TenantAlerts';
+import {TenantHome} from './components/tenant/TenantHome';
+import {type Outgoing, useOutbox} from './hooks/useOutbox';
+import {calculateLeaseBalance} from './lib/pmEngine';
+import {leaseFor} from './lib/rent';
+import {type OwnerTab, ownerTabs, parseLaunchIntent, type TenantTab, tenantTabs} from './lib/pwaNavigation';
+import {logout, type Portfolio, type Send} from './Portfolio';
 
-import {Automation, logout, type Portfolio, type Send} from './Portfolio';
+const HiddenOwnerScreen = lazy(() =>
+  import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenOwnerScreen})),
+);
+const HiddenTenantScreen = lazy(() =>
+  import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenTenantScreen})),
+);
 const THEME_STORAGE_KEY = 'keystone_pm_theme_v1';
 
-export default function App({p, send}: {p: Portfolio; send: Send}) {
-  const db = p.db,
-    chatByLease = p.chats;
-  const outbox = useOutbox(send);
-  const renter = p.role !== 'owner';
-  const [target, setTarget] = useState(new URLSearchParams(location.search).get('ticket') || '');
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+interface AppProps {
+  p: Portfolio;
+  send: Send;
+  /** Demo only: look at the app as one tenant, or go back to the landlord. */
+  switchView: (lease?: string) => Promise<void>;
+  key?: React.Key;
+}
+
+export default function App({p, send, switchView}: AppProps) {
+  const {db} = p;
+  const tenant = p.role !== 'owner';
+  const [launch] = useState(() => {
+    clearReportDraft();
+    return parseLaunchIntent(window.location.search);
+  });
+  // Back from Stripe. Counts online payments, so the note leaves when the new one arrives.
+  const online = db.rent_ledger.filter((e) => e.payment_method === 'Online' && e.type === 'Payment').length;
+  const [returned] = useState(() =>
+    new URLSearchParams(location.search).get('checkout') === 'processing' ? online : -1,
+  );
+  useEffect(() => {
+    // Read once. A reload should not repeat it.
+    if (location.search) history.replaceState({}, '', location.pathname);
+  }, []);
+  const [ownerTab, setOwnerTab] = useState<OwnerTab>(launch.recordPayment ? 'rent' : launch.ownerTab);
+  const [tenantTab, setTenantTab] = useState<TenantTab>(launch.tenantTab);
+  const [darkMode, setDarkMode] = useState(() => {
     try {
       return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
     } catch {
@@ -51,224 +65,141 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
     }
   });
 
-  // Shortcuts choose a view only. The server session determines access.
-  const [launchIntent] = useState(() => parseLaunchIntent(window.location.search));
-  const [portalMode, setPortalMode] = useState<PortalMode>(renter ? 'tenant' : 'owner');
-  const [activeTenantToken, setActiveTenantToken] = useState<string>(
-    renter ? 'current' : db.leases[0]?.tenant_token || '',
+  // Landlord
+  const [open, setOpen] = useState<{unit: string; lease?: string} | null>(null);
+  const [recording, setRecording] = useState<{lease?: string} | null>(
+    !tenant && launch.recordPayment ? {} : null,
   );
-  const [ownerTab, setOwnerTab] = useState<OwnerTab>(launchIntent.ownerTab);
-  const [tenantTab, setTenantTab] = useState<TenantTab>(
-    renter && new URLSearchParams(location.search).get('tab') === 'chat'
-      ? 'chat'
-      : launchIntent.tenantTab,
-  );
-
-  // Modals / Bottom Sheets (drive background parallax scale when open)
-  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
-  const [logPaymentLeaseId, setLogPaymentLeaseId] = useState<string | null | undefined>(
-    !renter && launchIntent.openLogPayment ? null : undefined,
-  );
-  const [noticeModalState, setNoticeModalState] = useState<{
-    leaseId?: string;
-    readOnlyNotice?: NoticeLogEntry | null;
-  } | null>(null);
-
-  const [lastEngineReport, setLastEngineReport] = useState<RentEngineRunReport | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((current) => (current === msg ? null : current));
-    }, 3200);
+  // Tenant
+  const [paying, setPaying] = useState(false);
+  const [issueId, setIssueId] = useState(tenant ? launch.ticket : '');
+  /** Stays the same while a new report is saved, so the conversation does not reload. */
+  const [threadKey, setThreadKey] = useState(launch.ticket);
+  const [unsent, setUnsent] = useState<Outgoing[]>([]);
+  const threadRef = useRef('');
+  threadRef.current = threadKey;
+  const openIssue = (id: string) => {
+    setThreadKey(id);
+    setIssueId(id);
   };
+  const newReport = unsent.find((o) => o.ref === threadKey);
+  const outbox = useOutbox(send);
+
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-      window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-    } else {
-      root.classList.remove('dark');
-      window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // Private browsing: the choice lasts until the page closes.
     }
-
-    // Keep desktop PWA titlebar & smartphone status bar synced with active theme
-    const themeColor = '#141312'; // the top bar is ink in both appearances
-    let dynamicMeta = document.querySelector('meta[name="theme-color"]:not([media])');
-    if (!dynamicMeta) {
-      dynamicMeta = document.createElement('meta');
-      dynamicMeta.setAttribute('name', 'theme-color');
-      document.head.appendChild(dynamicMeta);
+    let meta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
     }
-    dynamicMeta.setAttribute('content', themeColor);
+    meta.setAttribute('content', '#141312'); // the top bar is ink in both appearances
   }, [darkMode]);
 
-  const thisMonth = p.today.slice(0, 7);
-  const kpis = useMemo(() => calculatePortfolioKPIs(db, thisMonth), [db, thisMonth]);
-
-  const activeTenantLease = useMemo(() => {
-    return db.leases.find((l) => l.tenant_token && l.tenant_token === activeTenantToken);
-  }, [db.leases, activeTenantToken]);
-
-  const activeTenantUnit = useMemo(() => {
-    return db.properties_units.find((u) => u.unit_id === activeTenantLease?.unit_id);
-  }, [db.properties_units, activeTenantLease]);
-
-  const selectedUnit = useMemo(
-    () => db.properties_units.find((u) => u.unit_id === selectedUnitId) ?? null,
-    [db.properties_units, selectedUnitId],
-  );
-
-  const selectedUnitLease = useMemo(
-    () => (selectedUnit ? (db.leases.find((l) => l.unit_id === selectedUnit.unit_id) ?? null) : null),
-    [db.leases, selectedUnit],
-  );
-
-  const hasOpenSheet = Boolean(
-    selectedUnit || logPaymentLeaseId !== undefined || noticeModalState !== null,
-  );
-
-  // Lock background scroll while a modal or bottom sheet is open (smooth desktop & iOS/Android UX)
+  const sheetOpen = !!open || !!recording;
   useEffect(() => {
-    if (!hasOpenSheet) return;
-    const prevOverflow = document.body.style.overflow;
+    if (!sheetOpen) return;
+    const before = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = before;
     };
-  }, [hasOpenSheet]);
+  }, [sheetOpen]);
 
-  // Smooth desktop PWA keyboard shortcuts (1-4 tabs, N to log payment, Escape to close sheets)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && hasOpenSheet) {
-        setSelectedUnitId(null);
-        setLogPaymentLeaseId(undefined);
-        setNoticeModalState(null);
-        return;
-      }
-
-      if (e.metaKey || e.ctrlKey || e.altKey || hasOpenSheet) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      if (portalMode === 'owner') {
-        if (e.key === '1') setOwnerTab('overview');
-        else if (e.key === '2') setOwnerTab('ledger');
-        else if (e.key === '3') setOwnerTab('maintenance');
-        else if (e.key === '4') setOwnerTab('sheets');
-        else if (e.key.toLowerCase() === 'n') setLogPaymentLeaseId(null);
-      } else {
-        if (e.key === '1') setTenantTab('home');
-        else if (e.key === '2') setTenantTab('chat');
-        else if (e.key === '3') setTenantTab('forms');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [portalMode, hasOpenSheet]);
-
-  // Smoothly return viewport to top when switching views
+  const issue = p.issues.find((i) => i.id === issueId);
+  const inThread = tenant && tenantTab === 'report' && !!(issue || newReport);
+  const screen = tenant
+    ? `${tenantTab}${paying ? '-pay' : ''}${inThread ? '-thread' : ''}`
+    : ownerTab;
+  const firstScreen = useRef(true);
   useEffect(() => {
     window.scrollTo({top: 0, behavior: 'instant'});
-  }, [portalMode, ownerTab, tenantTab]);
+    // The button that was pressed is gone: start keyboard and screen reader users at the new title.
+    if (!firstScreen.current && document.activeElement === document.body) {
+      const title = document.querySelector<HTMLElement>('main h1');
+      title?.setAttribute('tabindex', '-1');
+      title?.focus({preventScroll: true});
+    }
+    firstScreen.current = false;
+  }, [screen]);
 
-  const chatting = portalMode === 'tenant' && tenantTab === 'chat';
-
-  // State mutations
-  const action = async (type: string, fields: Record<string, unknown>, message = 'Saved') => {
+  const act = async (type: string, fields: Record<string, unknown>, message: string) => {
     const ok = !!(await send(type, fields));
-    if (ok) showToast(message);
+    if (ok) setToast(message);
     return ok;
   };
-  const handleLogLedgerEntry = (data: Omit<RentLedgerEntry, 'entry_id'>) =>
-    action('entry', {data, lease: data.lease_id}, 'Ledger updated');
-  const handleToggleBlockPayments = (lease: string, blocked: boolean) =>
-    action('block', {lease, blocked});
-  const handleLogNotice = (data: Omit<NoticeLogEntry, 'notice_id'>) =>
-    action('notice', {data, lease: data.lease_id}, 'Logged only. No email sent.');
-  const handleRunRentEngine = async (date: string) => {
-    const result = await send('preview', {date});
-    if (result) setLastEngineReport(result.report);
-  };
-  const handleUpdateTicketStatus = (ticket: string, status: TicketStatus, vendor?: string) =>
-    action('repair', {ticket, status, vendor}, 'Status recorded. No contractor contacted.');
-  const handleAddVendor = (data: Omit<Vendor, 'vendor_id'>) => action('vendor', {data});
-  const handleSubmitInspection = (data: Omit<MoveInspection, 'inspection_id' | 'submitted_at'>) =>
-    action('inspection', {data, lease: activeTenantLease?.lease_id});
-  const handleSubmitVacate = (data: Omit<VacateNotice, 'vacate_id' | 'submitted_at' | 'acknowledged'>) =>
-    action('vacate', {data, lease: activeTenantLease?.lease_id});
-  const handleSubmitApplication = (
-    data: Omit<RentalApplication, 'application_id' | 'submitted_at' | 'status'>,
-  ) => action('application', {data, lease: activeTenantLease?.lease_id});
 
-  const handleOpenTenantPortal = (token: string) => {
-    if (renter) return;
-    setTarget('');
-    setActiveTenantToken(token);
-    setPortalMode('tenant');
-    setTenantTab('home');
-    const url = new URL(window.location.href);
-    url.searchParams.delete('token');
-    window.history.replaceState({}, '', url.toString());
-  };
+  const lease = db.leases[0];
+  const unit = db.properties_units.find((u) => u.unit_id === lease?.unit_id);
+  const balance = lease ? calculateLeaseBalance(lease.lease_id, db.rent_ledger) : 0;
 
-  const handleSwitchToOwner = () => {
-    if (renter) {
-      logout();
+  const sendReport = async (item: Outgoing) => {
+    const others = (all: Outgoing[]) => all.filter((o) => o.ref !== item.ref);
+    setThreadKey(item.ref);
+    setIssueId('');
+    clearReportDraft();
+    setUnsent((all) => [...others(all), {...item, status: 'sending'}]);
+    const {ref, text, photos} = item;
+    const saved = await send('report', {ref, text, photos, lease: lease.lease_id});
+    if (!saved) {
+      setUnsent((all) => [...others(all), {...item, status: 'failed'}]);
       return;
     }
-    setPortalMode('owner');
-    const url = new URL(window.location.href);
-    url.searchParams.delete('token');
-    window.history.replaceState({}, '', url.toString());
+    // Follow it only if the tenant is still looking at it.
+    if (threadRef.current === ref) setIssueId(saved.ticket);
+    setUnsent(others);
+  };
+  const leaveThread = () => {
+    setThreadKey('');
+    setIssueId('');
+  };
+  const goTenant = (tab: TenantTab) => {
+    setPaying(false);
+    leaveThread();
+    setTenantTab(tab);
   };
 
-  const ownerNavItems: {key: OwnerTab; label: string; badge?: number}[] = [
-    {key: 'overview', label: 'Units'},
-    {
-      key: 'ledger',
-      label: 'Ledger',
-      badge: p.cases.filter((t) => !t.closed && t.category !== 'Repair').length || undefined,
-    },
-    {
-      key: 'maintenance',
-      label: 'Repairs',
-      badge: kpis.openTicketsCount > 0 ? kpis.openTicketsCount : undefined,
-    },
-    {key: 'sheets', label: 'Records'},
-  ];
+  const emergencies = tenant ? 0 : db.maintenance_tickets.filter((t) => isWaiting(t, p.cases)).length;
+  const questions = p.lateFees?.filter((q) => !q.added) ?? [];
+  const openRepairs = db.maintenance_tickets.filter((t) => t.status !== 'Resolved').length;
+  const badges: Partial<Record<OwnerTab, number>> = {rent: questions.length, repairs: openRepairs};
+  const nav: {key: string; label: string; on: boolean; go: () => void; badge?: number}[] = tenant
+    ? tenantTabs.map((t) => ({...t, go: () => goTenant(t.key)}))
+    : ownerTabs.map((t) => ({...t, go: () => setOwnerTab(t.key), badge: badges[t.key] || undefined}));
+  const current = tenant ? tenantTab : ownerTab;
+  const items = nav.filter((t) => t.on);
 
-  const tenantNavItems: {key: TenantTab; label: string}[] = [
-    {key: 'home', label: 'Home'},
-    {key: 'chat', label: 'Messages'},
-    {key: 'forms', label: 'Forms'},
-  ];
-
-  const sideLink = (active: boolean) => 'rail-link' + (active ? ' current' : '');
-  const tabLink = (active: boolean) => 'mobile-link' + (active ? ' current' : '');
+  const selected = db.properties_units.find((u) => u.unit_id === open?.unit);
+  const selectedLease = !selected
+    ? undefined
+    : open?.lease
+      ? db.leases.find((l) => l.lease_id === open.lease)
+      : selected.status === 'Vacant'
+        ? undefined
+        : leaseFor(db.leases, selected.unit_id, p.today);
+  const seeAs = (id?: string) => {
+    const pickLease =
+      id ?? (db.leases.find((l) => calculateLeaseBalance(l.lease_id, db.rent_ledger) > 0) ?? db.leases[0])?.lease_id;
+    if (pickLease) void switchView(pickLease);
+  };
+  const viewLabel = p.live ? 'Sign out' : tenant ? 'Landlord view' : 'Tenant view';
+  const changeView = () => (p.live ? logout() : tenant ? void switchView() : seeAs());
   const quietLink = 'min-h-11 w-full text-left text-meta text-on-ink-muted hover:text-on-ink';
-  const tenantOptions = db.leases.map((l) => {
-    const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
-    return (
-      <option key={l.lease_id} value={l.tenant_token}>
-        {u?.unit_number} {l.tenant_name}
-      </option>
-    );
-  });
 
   return (
-    <div className={`flex min-h-dvh flex-col bg-canvas text-body ${chatting ? 'chat-shell' : ''}`}>
+    <div className={`flex min-h-dvh flex-col bg-canvas text-body ${inThread ? 'chat-shell' : ''}`}>
       <header className="top-bar on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <span className="wordmark">
@@ -283,16 +214,8 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
             >
               {darkMode ? 'Light' : 'Dark'}
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                portalMode === 'owner'
-                  ? handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')
-                  : handleSwitchToOwner()
-              }
-              className="min-h-11 text-meta font-semibold whitespace-nowrap"
-            >
-              {portalMode === 'owner' ? 'Tenant view' : renter ? 'Sign out' : 'Owner view'}
+            <button type="button" onClick={changeView} className="min-h-11 text-meta font-semibold whitespace-nowrap">
+              {viewLabel}
             </button>
           </div>
         </div>
@@ -302,324 +225,253 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
         <p className="wordmark px-6">
           Sacred Heart <span>Apartments</span>
         </p>
-
-        {portalMode === 'tenant' && !renter && (
-          <div className="mt-6 px-6">
-            <label htmlFor="desktop-tenant-switcher" className="mb-1 block text-label text-on-ink-muted">
-              Viewing as
-            </label>
-            <select
-              id="desktop-tenant-switcher"
-              value={activeTenantLease?.tenant_token ?? ''}
-              onChange={(e) => handleOpenTenantPortal(e.target.value)}
-              className="min-h-12 w-full rounded-control border border-on-ink-muted bg-ink-raised px-2 text-label text-on-ink"
-            >
-              {tenantOptions}
-            </select>
-          </div>
-        )}
-
-        <nav aria-label="Primary navigation" className="mt-10 flex-1">
+        <nav aria-label="Main menu" className="mt-10 flex-1">
           <ul>
-            {portalMode === 'owner'
-              ? ownerNavItems.map(({key, label, badge}) => (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      aria-current={ownerTab === key ? 'page' : undefined}
-                      onClick={() => setOwnerTab(key)}
-                      className={sideLink(ownerTab === key)}
-                    >
-                      {label}
-                      {badge !== undefined && (
-                        <span className="money">
-                          {badge}
-                          <span className="sr-only"> open</span>
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))
-              : tenantNavItems.map(({key, label}) => (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      aria-current={tenantTab === key ? 'page' : undefined}
-                      onClick={() => setTenantTab(key)}
-                      className={sideLink(tenantTab === key)}
-                    >
-                      {label}
-                    </button>
-                  </li>
-                ))}
+            {items.map(({key, label, go, badge}) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  aria-current={current === key ? 'page' : undefined}
+                  onClick={go}
+                  className={'rail-link' + (current === key ? ' current' : '')}
+                >
+                  {label}
+                  {badge && (
+                    <span className="money">
+                      {badge}
+                      <span className="sr-only"> waiting</span>
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
           </ul>
         </nav>
-
         <div className="rail-foot mt-8 px-6">
-          {portalMode === 'owner' ? (
-            <button
-              type="button"
-              onClick={() => handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')}
-              className={quietLink}
-            >
-              Tenant view
-            </button>
-          ) : (
-            <button type="button" onClick={handleSwitchToOwner} className={quietLink}>
-              {renter ? 'Sign out' : 'Owner view'}
-            </button>
-          )}
+          <button type="button" onClick={changeView} className={quietLink}>
+            {viewLabel}
+          </button>
           <button type="button" onClick={() => setDarkMode((d) => !d)} className={quietLink}>
-            {darkMode ? 'Light appearance' : 'Dark appearance'}
+            {darkMode ? 'Light mode' : 'Dark mode'}
           </button>
           <PWAInstallButton fullWidth />
-          {p.live && !renter && (
-            <button className={quietLink} onClick={logout}>
-              Sign out
-            </button>
-          )}
-          {!p.live && (
-            <p className="demo-info">
-              Local demo
-              <br />
-              Data resets on restart. Email and payments are off.
-            </p>
-          )}
+          {!p.live && <p className="demo-info">Demo with sample tenants. No real email or payments.</p>}
         </div>
       </aside>
 
+      <PWAUpdatePrompt />
+
       <main
         className={`flex min-h-0 min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-[var(--rail)] ${
-          hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
+          sheetOpen ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
         }`}
       >
         <div
-          key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
+          key={screen}
           className={`mx-auto flex w-full flex-1 animate-view-enter flex-col ${
-            chatting ? 'min-h-0' : 'max-w-7xl page-space px-4 pt-6 md:pb-12'
+            inThread ? 'min-h-0' : 'max-w-7xl page-space px-4 pt-6 md:pb-12'
           }`}
         >
-          {!p.live && !chatting && (
-            <p className="mb-3 text-meta text-subtext md:hidden">
-              Local demo. Email and payments are off.
-            </p>
+          {!tenant && ownerTab === 'rent' && (
+            <OwnerRent
+              db={db}
+              today={p.today}
+              questions={questions}
+              emergencies={emergencies}
+              mail={p.mail}
+              onRecord={(id) => setRecording({lease: id})}
+              onAddLateFee={(key) => act('lateFee', {key}, 'Late fee added. The tenant has an alert.')}
+              onSelect={(unit, lease) => setOpen({unit, lease})}
+              onOpenRepairs={() => setOwnerTab('repairs')}
+            />
           )}
-          {p.live && !renter && !chatting && (
-            <div className="mb-3 flex items-center justify-between text-meta text-subtext md:hidden">
-              <span>{portalMode === 'tenant' ? 'Read-only tenant preview' : 'Owner account'}</span>
-              <button onClick={logout} className="underline">
-                Sign out
-              </button>
-            </div>
+          {!tenant && ownerTab === 'repairs' && (
+            <OwnerRepairs
+              db={db}
+              cases={p.cases}
+              onStatus={(ticket, status) =>
+                act(
+                  'repair',
+                  {ticket, status},
+                  `Marked ${status === 'Resolved' ? 'fixed' : 'scheduled'}. The tenant has an alert.`,
+                )
+              }
+              onAcknowledge={(ticket) =>
+                act(
+                  'ack',
+                  {ticket},
+                  p.mail.some((m) => m.kind === 'Backup' && m.ticket === ticket && m.status !== 'Cancelled')
+                    ? 'Noted. The backup contact was already alerted.'
+                    : 'Noted. The backup contact won’t be alerted.',
+                )
+              }
+            />
           )}
-          {p.live && !renter && portalMode === 'tenant' && !chatting && (
-            <p className="mb-4 hidden text-meta text-subtext md:block">Read-only tenant preview</p>
+          {!tenant && ownerTab === 'units' && (
+            <OwnerUnits db={db} today={p.today} onSelectUnit={(u) => setOpen({unit: u.unit_id})} />
           )}
-          {portalMode === 'tenant' && !chatting && !renter && activeTenantLease && activeTenantUnit && (
-            <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
-              <span className="shrink-0 text-label text-subtext">Viewing as</span>
-              <select
-                aria-label="Switch demo tenant portal"
-                value={activeTenantLease.tenant_token}
-                onChange={(e) => handleOpenTenantPortal(e.target.value)}
-                className={`${inputClass()} max-w-60`}
-              >
-                {tenantOptions}
-              </select>
-            </div>
+          {!tenant && ['ledger', 'contractors', 'records'].includes(ownerTab) && (
+            <Suspense fallback={<p role="status">Opening…</p>}>
+              <HiddenOwnerScreen
+                tab={ownerTab}
+                p={p}
+                send={send}
+                darkMode={darkMode}
+                onToggleDarkMode={() => setDarkMode((d) => !d)}
+                onRecord={(id) => setRecording({lease: id})}
+              />
+            </Suspense>
           )}
 
-          {portalMode === 'owner' ? (
+          {tenant && lease && unit && (
             <>
-              {ownerTab === 'overview' && (
-                <OwnerOverview
-                  today={p.today}
-                  onOpenRepairs={() => setOwnerTab('maintenance')}
-                  db={db}
-                  kpis={kpis}
-                  onSelectUnit={(unit: PropertyUnit) => setSelectedUnitId(unit.unit_id)}
-                  onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
-                  onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
-                  onQuickRunEngine={() => {
-                    setOwnerTab('ledger');
-                    handleRunRentEngine(todayIso());
+              {tenantTab === 'home' &&
+                (paying ? (
+                  <DemoPayment
+                    unit={unit}
+                    balance={balance}
+                    onPay={async (cents) => {
+                      const saved = await send('demoPay', {cents, lease: lease.lease_id});
+                      return (
+                        (saved as Portfolio | null)?.db.rent_ledger.find((e) => e.entry_id === saved.entry) ?? null
+                      );
+                    }}
+                    onDone={() => setPaying(false)}
+                  />
+                ) : (
+                  <TenantHome
+                    unit={unit}
+                    lease={lease}
+                    ledger={db.rent_ledger}
+                    today={p.today}
+                    canPay={!p.live || p.online}
+                    processing={returned >= 0 && online === returned}
+                    onPay={async () => {
+                      if (!p.live) {
+                        setPaying(true);
+                        return;
+                      }
+                      const checkout = await send('checkout', {});
+                      if (checkout?.url) location.assign(checkout.url);
+                    }}
+                  />
+                ))}
+              {tenantTab === 'report' &&
+                (inThread ? (
+                  <IssueThread
+                    key={threadKey}
+                    issue={newReport ? undefined : issue}
+                    outbox={newReport ? [newReport] : outbox.items.filter((o) => o.ticket === issueId)}
+                    onSend={(text, photo) =>
+                      outbox.send({lease: lease.lease_id, text, photos: photo ? [photo] : [], ticket: issueId})
+                    }
+                    onRetry={(item) => (newReport ? void sendReport(item) : outbox.retry(item))}
+                    onDiscard={(item) => {
+                      if (!newReport) return outbox.discard(item.ref);
+                      setUnsent((all) => all.filter((o) => o.ref !== item.ref));
+                      leaveThread();
+                    }}
+                    onBack={leaveThread}
+                  />
+                ) : (
+                  <ReportIssue
+                    issues={p.issues}
+                    unsent={unsent}
+                    onOpen={(id) => (unsent.some((o) => o.ref === id) ? setThreadKey(id) : openIssue(id))}
+                    onSend={(text, photos) =>
+                      void sendReport({
+                        ref: crypto.randomUUID(),
+                        lease: lease.lease_id,
+                        text,
+                        photos,
+                        timestamp: new Date().toISOString(),
+                        status: 'sending',
+                      })
+                    }
+                  />
+                ))}
+              {tenantTab === 'alerts' && (
+                <TenantAlerts
+                  alerts={p.alerts}
+                  onOpenIssue={(id) => {
+                    openIssue(id);
+                    setTenantTab('report');
                   }}
                 />
               )}
-              {ownerTab === 'ledger' && (
-                <OwnerLedgerView
-                  automation={<Automation p={p} send={send} />}
-                  lead={p.lead}
-                  db={db}
-                  lastEngineReport={lastEngineReport}
-                  onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
-                  onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
-                  onPreviewNotice={(notice) => setNoticeModalState({readOnlyNotice: notice})}
-                  onRunRentEngine={handleRunRentEngine}
-                />
-              )}
-              {ownerTab === 'maintenance' && (
-                <OwnerMaintenanceView
-                  db={db}
-                  onUpdateTicketStatus={handleUpdateTicketStatus}
-                  onAddVendor={handleAddVendor}
-                />
-              )}
-              {ownerTab === 'sheets' && (
-                <OwnerSheetsAndFormsView
-                  gasUrl={p.sheetUrl || ''}
-                  live={p.live}
-                  db={db}
-                  darkMode={darkMode}
-                  onToggleDarkMode={() => setDarkMode((d) => !d)}
-                  onUpdateApplicationStatus={(ref, status) => action('applicationStatus', {ref, status})}
-                  onAcknowledgeVacate={(ref) => action('ackVacate', {ref})}
-                  onResetDatabase={
-                    p.live
-                      ? undefined
-                      : () => {
-                          void action('reset', {});
-                        }
-                  }
-                  onSyncFromGas={() => showToast('Read-only connection verified.')}
-                />
+              {(tenantTab === 'chat' || tenantTab === 'forms') && (
+                <Suspense fallback={<p role="status">Opening…</p>}>
+                  <HiddenTenantScreen tab={tenantTab} p={p} send={send} />
+                </Suspense>
               )}
             </>
-          ) : activeTenantLease && activeTenantUnit ? (
-            <>
-              {tenantTab === 'home' && (
-                <TenantHomeView
-                  unit={activeTenantUnit}
-                  lease={activeTenantLease}
-                  ledger={db.rent_ledger}
-                  online={p.online && renter}
-                  onSubmitOnlinePayment={async () => {
-                    const data = await send('checkout', {});
-                    if (data?.url) location.assign(data.url);
-                  }}
-                  onGoToAIChat={() => setTenantTab('chat')}
-                  onGoToForms={() => setTenantTab('forms')}
-                />
-              )}
-              {tenantTab === 'chat' && (
-                <TenantChat
-                  key={activeTenantLease.lease_id}
-                  unit={activeTenantUnit}
-                  lease={activeTenantLease}
-                  messages={chatByLease[activeTenantLease.lease_id] ?? []}
-                  requests={p.cases.filter((c) => c.lease === activeTenantLease.lease_id)}
-                  outbox={outbox.items.filter((o) => o.lease === activeTenantLease.lease_id)}
-                  target={target}
-                  readOnly={p.live && !renter}
-                  onTarget={setTarget}
-                  onSend={(text, photo) => {
-                    outbox.send({lease: activeTenantLease.lease_id, text, photo, ticket: target});
-                    setTarget('');
-                  }}
-                  onRetry={outbox.retry}
-                  onDiscard={outbox.discard}
-                />
-              )}
-              {tenantTab === 'forms' && (
-                <TenantFormsView
-                  unit={activeTenantUnit}
-                  lease={activeTenantLease}
-                  vacantUnits={db.properties_units.filter((u) => u.status === 'Vacant')}
-                  onSubmitInspection={handleSubmitInspection}
-                  onSubmitVacate={handleSubmitVacate}
-                  onSubmitApplication={handleSubmitApplication}
-                />
-              )}
-            </>
-          ) : null}
+          )}
         </div>
       </main>
 
       <nav
-        aria-label="Mobile bottom navigation"
+        aria-label="Main menu"
         className="tab-bar no-print fixed inset-x-0 bottom-0 z-30 on-ink flex h-(--nav-h) items-start bg-ink *:flex-1 md:hidden"
       >
-        {portalMode === 'owner'
-          ? ownerNavItems.map(({key, label, badge}) => (
-              <button
-                key={key}
-                type="button"
-                aria-current={ownerTab === key ? 'page' : undefined}
-                onClick={() => setOwnerTab(key)}
-                className={tabLink(ownerTab === key)}
-              >
-                <span>{label}</span>
-                {badge !== undefined && <span className="sr-only">({badge} open)</span>}
-              </button>
-            ))
-          : tenantNavItems.map(({key, label}) => (
-              <button
-                key={key}
-                type="button"
-                aria-current={tenantTab === key ? 'page' : undefined}
-                onClick={() => setTenantTab(key)}
-                className={tabLink(tenantTab === key)}
-              >
-                <span>{label}</span>
-              </button>
-            ))}
+        {items.map(({key, label, go, badge}) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={current === key ? 'page' : undefined}
+            onClick={go}
+            className={'mobile-link' + (current === key ? ' current' : '')}
+          >
+            {label}
+            {badge && (
+              <span className="money">
+                {' '}
+                ({badge}
+                <span className="sr-only"> waiting</span>)
+              </span>
+            )}
+          </button>
+        ))}
       </nav>
 
-      {/* Modals & Bottom Sheets */}
-      {selectedUnit && (
+      {selected && (
         <UnitDetailSheet
-          unit={selectedUnit}
-          lease={selectedUnitLease}
+          unit={selected}
+          lease={selectedLease ?? null}
           ledger={db.rent_ledger}
-          onClose={() => setSelectedUnitId(null)}
-          onOpenLogPayment={(leaseId) => {
-            setSelectedUnitId(null);
-            setLogPaymentLeaseId(leaseId);
+          onClose={() => setOpen(null)}
+          onOpenLogPayment={(id) => {
+            setOpen(null);
+            setRecording({lease: id});
           }}
-          onOpenGenerateNotice={(leaseId) => {
-            setSelectedUnitId(null);
-            setNoticeModalState({leaseId});
-          }}
-          onToggleBlockPayments={handleToggleBlockPayments}
-          onOpenTenantPortal={handleOpenTenantPortal}
+          onToggleBlockPayments={(id, blocked) => void act('block', {lease: id, blocked}, 'Saved')}
+          onOpenTenantView={p.live ? undefined : seeAs}
         />
       )}
-
-      {logPaymentLeaseId !== undefined && (
+      {recording && (
         <LogPaymentSheet
           units={db.properties_units}
           leases={db.leases}
           ledger={db.rent_ledger}
-          initialLeaseId={logPaymentLeaseId ?? undefined}
-          onClose={() => setLogPaymentLeaseId(undefined)}
-          onSave={handleLogLedgerEntry}
+          initialLeaseId={recording.lease}
+          today={p.today}
+          onClose={() => setRecording(null)}
+          onSave={async (data) => {
+            let wrong = 'Not saved. Try again.';
+            const saved = await send('entry', {data, lease: data.lease_id}, (message) => (wrong = message));
+            if (!saved) return wrong;
+            setToast('Payment recorded. The receipt is in the tenant’s alerts.');
+            return '';
+          }}
         />
       )}
-
-      {noticeModalState !== null && (
-        <NoticePreviewModal
-          units={db.properties_units}
-          leases={db.leases}
-          ledger={db.rent_ledger}
-          initialLeaseId={noticeModalState.leaseId}
-          readOnlyNotice={noticeModalState.readOnlyNotice ?? null}
-          onClose={() => setNoticeModalState(null)}
-          onLogNotice={handleLogNotice}
-        />
-      )}
-
-      {/* Action Confirmation Toast */}
       {toast && (
         <div
           role="status"
-          aria-live="polite"
-          className="no-print fixed right-4 bottom-36 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm md:right-auto md:bottom-6 md:left-60"
+          className="no-print fixed right-4 bottom-24 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm md:right-auto md:bottom-6 md:left-60"
         >
           {toast}
         </div>
       )}
-
-      <PWAUpdatePrompt />
       <OfflineIndicator />
     </div>
   );

@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Lease, LedgerEntryType, PaymentMethod, PropertyUnit, RentLedgerEntry} from '../../types/pm';
-import {todayIso} from '../../lib/dates';
+import {features} from '../../lib/features';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {buttonClass, inputClass, labelClass, Line, Pick} from '../ui/controls';
 import {money} from '../ui/format';
@@ -11,11 +11,13 @@ interface LogPaymentSheetProps {
   leases: Lease[];
   ledger: RentLedgerEntry[];
   initialLeaseId?: string;
+  today: string;
   onClose: () => void;
-  onSave: (entry: Omit<RentLedgerEntry, 'entry_id'>) => Promise<boolean>;
+  /** Resolves to what went wrong, or to nothing when it was saved. */
+  onSave: (entry: Omit<RentLedgerEntry, 'entry_id'>) => Promise<string>;
 }
 
-const METHODS: PaymentMethod[] = ['Zelle', 'Cash', 'Check', 'Other'];
+const METHODS: PaymentMethod[] = ['Cash', 'Check', 'Zelle'];
 const ENTRY_TYPES: LedgerEntryType[] = ['Payment', 'Credit', 'Charge'];
 
 export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
@@ -23,6 +25,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
   leases,
   ledger,
   initialLeaseId,
+  today,
   onClose,
   onSave,
 }) => {
@@ -34,8 +37,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
 
   const [leaseId, setLeaseId] = useState(defaultLeaseId);
   const [entryType, setEntryType] = useState<LedgerEntryType>('Payment');
-  const [method, setMethod] = useState<PaymentMethod>('Zelle');
-  const [date, setDate] = useState(todayIso);
+  const [method, setMethod] = useState<PaymentMethod>('Cash');
+  const [date, setDate] = useState(today);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [shakeKey, setShakeKey] = useState(0);
@@ -53,9 +56,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
   const handleLeaseChange = (nextLeaseId: string) => {
     setLeaseId(nextLeaseId);
     const bal = calculateLeaseBalance(nextLeaseId, ledger);
-    if (bal > 0 && entryType === 'Payment') {
-      setAmount(String(bal));
-    }
+    if (entryType === 'Payment') setAmount(bal > 0 ? String(bal) : '');
     setError('');
   };
 
@@ -76,7 +77,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
 
     if(saving)return;
     setSaving(true);
-    const saved=await onSave({
+    const wrong=await onSave({
       lease_id: leaseId,
       date,
       type: entryType,
@@ -86,13 +87,14 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       receipt_url: '',
     });
     setSaving(false);
-    if(saved)close();
+    if(wrong)setError(wrong);
+    else close();
   };
 
   return (
     <Sheet
-      title="Log payment"
-      subtitle="Adds one line to the rent ledger"
+      title="Record a payment"
+      subtitle="The balance updates right away and the tenant gets a receipt."
       closeLabel="Close payment sheet"
       onClose={onClose}
     >
@@ -113,19 +115,20 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
                 const bal = calculateLeaseBalance(lease.lease_id, ledger);
                 return (
                   <option key={lease.lease_id} value={lease.lease_id}>
-                    Unit {unit?.unit_number ?? lease.unit_id}, {lease.tenant_name} (owes $
-                    {bal.toLocaleString()})
+                    Unit {unit?.unit_number ?? lease.unit_id}, {lease.tenant_name} (
+                    {bal > 0 ? `owes ${money(bal)}` : 'paid up'})
                   </option>
                 );
               })}
             </select>
             <dl>
-              <Line label="Owes now">
-                {money(selectedBalance)}
+              <Line label={selectedBalance < 0 ? 'Credit now' : 'Owes now'}>
+                {money(Math.abs(selectedBalance))}
               </Line>
             </dl>
           </div>
 
+          {features.manualCharges && (
           <div role="group" aria-labelledby="entry-type-label">
             <span id="entry-type-label" className={labelClass}>
               Type
@@ -138,11 +141,12 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
               ))}
             </div>
           </div>
+          )}
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4">
             <div key={shakeKey} className={error ? 'animate-gentle-shake' : ''}>
               <label htmlFor="payment-amount-input" className={labelClass}>
-                Amount (USD)
+                Amount received
               </label>
               <input
                 id="payment-amount-input"
@@ -186,6 +190,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
               <input
                 id="payment-date-input"
                 type="date"
+                max={today}
+                required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className={inputClass()}
@@ -196,9 +202,9 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
           {(entryType === 'Payment' || entryType === 'Credit') && (
             <div role="group" aria-labelledby="payment-method-label">
               <span id="payment-method-label" className={labelClass}>
-                Method
+                How did they pay?
               </span>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-3 gap-2">
                 {METHODS.map((m) => (
                   <Pick key={m} active={method === m} onClick={() => setMethod(m)}>
                     {m}
@@ -210,12 +216,11 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
 
           <div>
             <label htmlFor="payment-notes-input" className={labelClass}>
-              Notes (optional)
+              Note for your records (optional)
             </label>
             <input
               id="payment-notes-input"
               type="text"
-              placeholder="Check #451"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className={inputClass()}
@@ -226,8 +231,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
             <button type="button" onClick={close} className={buttonClass('secondary')}>
               Cancel
             </button>
-            <button type="submit" className={buttonClass()}>
-              Save
+            <button type="submit" disabled={saving} className={buttonClass('primary', 'min-h-12')}>
+              {saving ? 'Recording…' : 'Record payment'}
             </button>
           </div>
         </form>

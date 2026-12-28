@@ -166,7 +166,7 @@
 .roll-tools input {
   max-width: 16rem;
   margin-bottom: 0.625rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
 }
 .roll-tabs {
   gap: clamp(1.25rem, 2.4vw, 2.5rem);
@@ -423,4 +423,78 @@
   .requests details {
     padding-left: 0.5rem;
   }
+}
+
+/* Units: number, tenant with lease dates, rent. Three columns at every width. */
+.unit-columns.units-only {
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+}
+.unit-columns.units-only > :nth-child(3) {
+  display: block;
+}
+@media (max-width: 40rem) {
+  .roll-head > button {
+    width: 100%;
+    min-height: 3.25rem;
+  }
+}
+
+/* Tenant home: the unit number as it hangs by the door, then what is owed. */
+.home-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: center;
+}
+.home-action {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.address-plate {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 5.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-control);
+  background: var(--c-ink);
+  color: var(--c-on-ink);
+  font-size: 2.25rem;
+}
+.dark .address-plate {
+  outline: 1px solid var(--c-ink-raised);
+}
+.text-amount {
+  font-size: clamp(2.25rem, 10vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+@media (min-width: 48rem) {
+  .home-top {
+    gap: 2rem;
+  }
+  .address-plate {
+    min-width: 9rem;
+    font-size: 3.5rem;
+  }
+}
+
+.status-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--c-subtext);
+}
+.status-steps li {
+  padding-top: 0.375rem;
+  border-top: 4px solid var(--c-hairline);
+}
+.status-steps li[data-done] {
+  border-color: var(--c-heading);
+}
+.status-steps li[aria-current] {
+  color: var(--c-heading);
+  font-weight: 650;
 }
