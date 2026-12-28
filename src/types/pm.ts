@@ -32,7 +32,7 @@ export interface Lease {
 }
 
 export type LedgerEntryType = 'Charge' | 'Payment' | 'Late Fee' | 'Credit';
-export type PaymentMethod = 'Online' | 'Cash' | 'Check' | 'Zelle' | 'System';
+export type PaymentMethod = 'Online' | 'Cash' | 'Check' | 'Other' | 'Zelle' | 'System';
 
 export interface RentLedgerEntry {
   entry_id: string;

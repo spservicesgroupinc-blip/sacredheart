@@ -4,7 +4,6 @@ import {buttonClass} from './ui/controls';
 
 export const PWAUpdatePrompt: React.FC = () => {
   const [needRefresh, setNeedRefresh] = useState(false);
-  const [offlineReady, setOfflineReady] = useState(false);
   const updateSWRef = useRef<((reloadPage?: boolean) => Promise<void>) | null>(null);
 
   useEffect(() => {
@@ -15,10 +14,6 @@ export const PWAUpdatePrompt: React.FC = () => {
       immediate: true,
       onNeedRefresh() {
         setNeedRefresh(true);
-      },
-      onOfflineReady() {
-        setOfflineReady(true);
-        window.setTimeout(() => setOfflineReady(false), 3600);
       },
       onRegisteredSW(_swUrl, registration) {
         registrationRef = registration;
@@ -41,7 +36,7 @@ export const PWAUpdatePrompt: React.FC = () => {
     };
   }, []);
 
-  if (!needRefresh && !offlineReady) {
+  if (!needRefresh) {
     return null;
   }
 
@@ -53,10 +48,10 @@ export const PWAUpdatePrompt: React.FC = () => {
     >
       <div className="min-w-0">
         <p className="text-label font-semibold text-heading">
-          {needRefresh ? 'App update ready' : 'Ready for offline use'}
+          App update ready
         </p>
         <p className="text-meta text-subtext">
-          {needRefresh ? 'Refresh to load the latest version.' : 'Saved on this device.'}
+          Refresh to load the latest version.
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -73,7 +68,7 @@ export const PWAUpdatePrompt: React.FC = () => {
           type="button"
           onClick={() => {
             setNeedRefresh(false);
-            setOfflineReady(false);
+
           }}
           aria-label="Dismiss notification"
           className="min-h-11 rounded-control px-3 text-label font-semibold text-heading underline underline-offset-4"

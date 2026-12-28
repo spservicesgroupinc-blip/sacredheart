@@ -117,7 +117,7 @@ export const OwnerOverview: React.FC<OwnerOverviewProps> = ({
             Write notice
           </button>
           <button type="button" onClick={onQuickRunEngine} className={buttonClass('secondary')}>
-            Run rent
+            Preview rent
           </button>
         </>
       }

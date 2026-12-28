@@ -95,7 +95,7 @@ export function matchVendorForTrade(vendors: Vendor[], trade: VendorTrade | 'Non
 /**
  * Pure implementation of the daily 8:00 AM Apps Script cron (`runDailyRentEngine`).
  * - Day 1 of month: appends Monthly Rent Charge per active lease (idempotent per lease+YYYY-MM).
- * - 3 days before due_day (e.g. 28th of prior month for due_day=1): logs Rent Reminder notice.
+ * - 5 calendar days before the due date: logs Rent Reminder notice.
  * - After due_day + grace_days (e.g. day >= 6) with positive balance: appends Late Fee (idempotent per month) and logs Late notice.
  */
 export function runDailyRentEngine(
@@ -157,9 +157,10 @@ export function runDailyRentEngine(
       }
     }
 
-    // 2. Three days before due_day (for due_day === 1, check 28th of month; otherwise due_day - 3)
-    const reminderDay = lease.due_day <= 3 ? 28 : lease.due_day - 3;
-    if (day === reminderDay) {
+    // 2. Five calendar days before the due date, including short months
+    const ahead = new Date(Date.UTC(year,month-1,day+5));
+    const last = new Date(Date.UTC(ahead.getUTCFullYear(),ahead.getUTCMonth()+1,0)).getUTCDate();
+    if (ahead.getUTCDate()===Math.min(last,lease.due_day)) {
       const alreadyReminded = nextNotices.some(
         (n) =>
           n.lease_id === lease.lease_id &&
@@ -192,7 +193,7 @@ export function runDailyRentEngine(
           e.date.startsWith(yearMonth),
       );
 
-      if (currentBalance > 0 && !alreadyChargedLateFee) {
+      if (currentBalance > 0 && lease.late_fee_amount > 0 && !alreadyChargedLateFee) {
         nextLedger.push({
           entry_id: `LED-${yearStr}${monthStr}-${ledgerSeq++}`,
           lease_id: lease.lease_id,

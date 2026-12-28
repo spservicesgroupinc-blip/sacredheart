@@ -9,16 +9,9 @@
  *               Pay or Quit, Renewal, Payment Receipts, Vendor Dispatch)
  *   - AI Layer: OpenRouter API (openrouter/free) via PropertiesService
  *
- * QUICK SETUP (3 MINUTES):
- *   1. Open a new Google Sheet named "PM_Database" -> Extensions -> Apps Script.
- *   2. Paste this entire file into Code.gs and click Save.
- *   3. Select "setupKeystonePM" from the top function dropdown and click Run.
- *      (Authorize permissions once. This builds all tabs, Drive folders,
- *      properties, starter demo data, and the daily 8:00 AM email trigger.)
- *   4. Open Project Settings -> Script Properties -> paste your real
- *      OPENROUTER_API_KEY (and verify OWNER_EMAIL & PWA_URL).
- *   5. Click Deploy -> New deployment -> Web app -> Execute as: Me ->
- *      Who has access: Anyone -> Deploy. Paste that /exec URL into Keystone PM.
+ * Managed mode uses this script for authenticated exports only.
+ * Configure PM_EXPORT_KEY in Script Properties. Retire old deployments
+ * and daily triggers before enabling server scheduling. See AUTOMATION.md.
  * ============================================================================
  */
 
@@ -230,37 +223,12 @@ function setupKeystonePM() {
     props.setProperty('APPROVAL_TOKEN', Utilities.getUuid());
   }
 
-  // 6. Install Daily 8:00 AM Trigger for runDailyRentEngine (replace duplicates)
+  // 6. Remove obsolete daily job. Only the server schedules payments.
   ScriptApp.getProjectTriggers().forEach((trigger) => {
     if (trigger.getHandlerFunction() === 'runDailyRentEngine') {
       ScriptApp.deleteTrigger(trigger);
     }
   });
-  ScriptApp.newTrigger('runDailyRentEngine')
-    .timeBased()
-    .everyDays(1)
-    .atHour(8)
-    .create();
-
-  // 7. Send setup confirmation email to owner
-  if (detectedOwnerEmail) {
-    MailApp.sendEmail({
-      to: detectedOwnerEmail,
-      subject: 'Keystone PM Setup Complete — Automated Rent & Email Engine Active',
-      htmlBody:
-        '<div style="font-family:sans-serif;max-width:560px;line-height:1.6;color:#0F172A">' +
-        '<h2 style="color:#0F766E;margin-bottom:8px;">Keystone PM Backend Is Ready</h2>' +
-        '<p>Your zero-cost Google Sheets, Drive, and automated Gmail billing system has been configured:</p>' +
-        '<ul>' +
-        '<li><strong>Spreadsheet (9 tabs):</strong> <a href="' + ss.getUrl() + '">Open PM_Database</a></li>' +
-        '<li><strong>Google Drive Storage:</strong> <a href="' + rootFolder.getUrl() + '">Open Keystone PM Storage</a></li>' +
-        '<li><strong>Daily Email Cron:</strong> Scheduled automatically for 8:00 AM every day (<code>runDailyRentEngine</code>).</li>' +
-        '</ul>' +
-        '<p><strong>Final Step:</strong> Add your <code>OPENROUTER_API_KEY</code> in <em>Project Settings &rarr; Script Properties</em>, then click <strong>Deploy &rarr; New Deployment &rarr; Web App</strong> and paste the URL into your Keystone PM PWA.</p>' +
-        '</div>',
-    });
-  }
-
   Logger.log('Keystone PM setup complete! Sheet: ' + ss.getUrl());
   return {
     ok: true,
@@ -626,6 +594,7 @@ function sendNoticeEmail_(noticeType, unit, lease, balance, dateIso, deliveryMet
  *   5. Emails Owner a daily digest whenever actions were executed.
  */
 function runDailyRentEngine(overrideDateIso) {
+  if (PropertiesService.getScriptProperties().getProperty('PM_LEGACY_ENGINE') !== 'enabled') return { disabled: true };
   const ss = getSpreadsheet_();
   const cfg = getConfig_();
   const tz = Session.getScriptTimeZone();
@@ -832,6 +801,10 @@ function sendTestOwnerEmail() {
  * ============================================================================ */
 
 function doGet(e) {
+  return jsonResponse_({ok:false,error:'Use the signed-in portal.'});
+}
+
+function exportDashboard_(e) {
   const action = (e && e.parameter && e.parameter.action) || 'getDashboard';
   const ss = getSpreadsheet_();
 
@@ -862,6 +835,7 @@ function doGet(e) {
       vendors: stripInternalKeys_(readSheetObjects_(ss, TABS.VENDORS)),
       notices_log: stripInternalKeys_(readSheetObjects_(ss, TABS.NOTICES)),
       rental_applications: stripInternalKeys_(readSheetObjects_(ss, TABS.APPLICATIONS)),
+      move_inspections: stripInternalKeys_(readSheetObjects_(ss, TABS.INSPECTIONS)),
       vacate_notices: stripInternalKeys_(readSheetObjects_(ss, TABS.VACATES)),
     });
   }
@@ -870,6 +844,13 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const key = PropertiesService.getScriptProperties().getProperty('PM_EXPORT_KEY');
+  const input = JSON.parse(e.postData.contents);
+  if (!key || key.length < 32 || input.key !== key || input.action !== 'getDashboard') return jsonResponse_({ok:false});
+  return exportDashboard_({parameter:{action:'getDashboard'}});
+}
+
+function legacyPost_(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const ss = getSpreadsheet_();

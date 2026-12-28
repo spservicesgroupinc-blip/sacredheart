@@ -1,4 +1,4 @@
-import {PMDatabase} from '../types/pm';
+import type {PMDatabase} from '../types/pm';
 
 export function createSeedDatabase(): PMDatabase {
   return {

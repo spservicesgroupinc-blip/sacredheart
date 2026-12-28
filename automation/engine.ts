@@ -1,0 +1,693 @@
+import {randomUUID} from 'node:crypto';
+import type {PMDatabase, Lease, ChatMessage, RentLedgerEntry} from '../src/types/pm.ts';
+import {calculateLeaseBalance} from '../src/lib/pmEngine.ts';
+
+export const defaults = {
+  Upcoming: 'Automatic',
+  Due: 'Automatic',
+  Overdue: 'Automatic',
+  Receipt: 'Automatic',
+  Partial: 'Automatic',
+  Fee: 'Automatic',
+  Renewal: 'Automatic',
+  Ticket: 'Automatic',
+  Update: 'Automatic',
+  'Pay or Quit': 'Approval',
+  Eviction: 'Approval',
+  'Entry Notice': 'Approval',
+};
+export type Kind = keyof typeof defaults | 'Alert' | 'Digest' | 'Backup';
+export type Mail = {
+  id: string;
+  key: string;
+  kind: Kind;
+  lease: string;
+  text: string;
+  at: number;
+  status: string;
+  ticket?: string;
+  balance?: number;
+  tries: number;
+  next: number;
+  provider?: string;
+  recipient?: string;
+  reason?: string;
+};
+export type Case = {
+  id: string;
+  lease: string;
+  category: string;
+  subject: string;
+  notes: string[];
+  created: number;
+  status: string;
+  urgent: boolean;
+  ack?: number;
+  closed?: number;
+  amount?: number;
+  method?: string;
+  photo?: string;
+  deadline: number;
+};
+export type State = {
+  db: PMDatabase;
+  chats: Record<string, ChatMessage[]>;
+  cases: Case[];
+  mail: Mail[];
+  rules: Record<string, string>;
+  lead: number;
+  seen: string[];
+  audit: string[];
+  pending: Record<
+    string,
+    {
+      lease: string;
+      cents: number;
+      until: number;
+      url?: string;
+      intent?: string;
+      paid?: boolean;
+      reversed?: number;
+      failed?: boolean;
+    }
+  >;
+  start: string;
+};
+export const day = 86400000;
+export const uid = () => randomUUID();
+export const money = (n: number) => '$' + n.toFixed(2);
+export function date(now: number) {
+  return new Intl.DateTimeFormat('sv-SE', {timeZone: process.env.PM_ZONE || 'America/Chicago'}).format(
+    now,
+  );
+}
+export function init(db: PMDatabase, now = Date.now()): State {
+  return {
+    db,
+    chats: {},
+    cases: [],
+    mail: [],
+    rules: {...defaults},
+    lead: 5,
+    seen: [],
+    audit: [],
+    pending: {},
+    start: date(now),
+  };
+}
+export const balance = (s: State, id: string) => calculateLeaseBalance(id, s.db.rent_ledger);
+export function requireThat(value: unknown, message = 'Invalid request'): asserts value {
+  if (!value) throw new Error(message);
+}
+export const claim = (s: State, id: string) =>
+  s.cases.find((t) => t.lease === id && t.category === 'Payment verification' && !t.closed);
+export function held(s: State, id: string, now: number, penalty = false) {
+  const c = claim(s, id);
+  return Boolean(
+    (c && (penalty || now < c.created + day)) ||
+    Object.values(s.pending).some((p) => p.lease === id && !p.paid && !p.failed && p.until > now),
+  );
+}
+export function queue(
+  s: State,
+  kind: Kind,
+  lease: string,
+  key: string,
+  text: string,
+  now: number,
+  ticket?: string,
+  amount?: number,
+) {
+  if (s.mail.some((m) => m.key === key)) return;
+  const mode = s.rules[kind] || 'Automatic';
+  if (mode === 'Disabled') return;
+  const review = mode === 'Approval' || ['Pay or Quit', 'Eviction', 'Entry Notice'].includes(kind);
+  s.mail.push({
+    kind,
+    lease,
+    key,
+    id: uid(),
+    text,
+    at: now,
+    ticket,
+    balance: amount,
+    tries: 0,
+    next: now,
+    status: review ? 'Approval' : 'Queued',
+  });
+  if (review) queue(s, 'Alert', lease, 'review:' + key, 'Review the ' + kind + ' draft.', now, ticket);
+}
+export function eligible(s: State, m: Mail, now: number) {
+  if (s.rules[m.kind] === 'Disabled') return false;
+  if (m.kind === 'Backup' && s.cases.some((c) => c.id === m.ticket && (c.ack || c.closed))) return false;
+  if (m.kind === 'Alert' && m.ticket && s.cases.some((c) => c.id === m.ticket && c.closed)) return false;
+  if (['Due', 'Upcoming', 'Overdue', 'Fee', 'Pay or Quit', 'Eviction'].includes(m.kind)) {
+    const penalty = !['Due', 'Upcoming', 'Overdue'].includes(m.kind);
+    if (held(s, m.lease, now, penalty) || date(now) !== date(m.at)) return false;
+    const due = balance(s, m.lease);
+    if (m.balance !== undefined && m.balance !== due) return false;
+    if (m.kind !== 'Upcoming' && due <= 0) return false;
+  }
+  return true;
+}
+export function addEntry(s: State, row: RentLedgerEntry, now: number) {
+  requireThat(
+    s.db.leases.some((l) => l.lease_id === row.lease_id) &&
+      Number.isFinite(row.amount) &&
+      row.amount > 0 &&
+      row.amount <= 10000000 &&
+      Number(row.amount.toFixed(2)) === row.amount &&
+      /^\d{4}-\d\d-\d\d$/.test(row.date),
+  );
+  if (s.db.rent_ledger.some((e) => e.entry_id === row.entry_id)) return;
+  s.db.rent_ledger.push(row);
+  if (row.type === 'Payment') {
+    const left = balance(s, row.lease_id);
+    queue(
+      s,
+      left > 0 ? 'Partial' : 'Receipt',
+      row.lease_id,
+      'receipt:' + row.entry_id,
+      'Received ' +
+        money(row.amount) +
+        ' by ' +
+        row.payment_method +
+        '. Balance after payment: ' +
+        money(left) +
+        '.',
+      now,
+    );
+    for (const m of s.mail)
+      if (m.lease === row.lease_id && ['Approval', 'Queued'].includes(m.status) && !eligible(s, m, now))
+        m.status = 'Cancelled';
+  }
+}
+export function decide(
+  s: State,
+  id: string,
+  action: string,
+  now: number,
+  amount?: number,
+  method?: string,
+  reply?: string,
+) {
+  const t = s.cases.find((c) => c.id === id && !c.closed);
+  requireThat(t, 'Ticket already closed or missing');
+  if (action === 'ack') {
+    t.ack = now;
+    return;
+  }
+  const payment = t.category === 'Payment verification';
+  requireThat(payment ? ['confirm', 'reject'].includes(action) : action === 'resolve');
+  if (payment && action === 'confirm') {
+    requireThat(['Cash', 'Zelle', 'Check', 'Other'].includes(method || ''), 'Choose a payment method');
+    addEntry(
+      s,
+      {
+        entry_id: 'verified:' + id,
+        lease_id: t.lease,
+        date: date(now),
+        type: 'Payment',
+        amount: amount!,
+        payment_method: method as RentLedgerEntry['payment_method'],
+        notes: 'Confirmed ' + id,
+        receipt_url: '',
+      },
+      now,
+    );
+  }
+  t.status = action === 'confirm' ? 'Confirmed' : action === 'reject' ? 'Rejected' : 'Resolved';
+  t.closed = now;
+  const result = payment
+    ? action === 'confirm'
+      ? 'Payment confirmed.'
+      : 'Payment could not be verified. Please check the details and contact management.'
+    : reply || 'Request resolved.';
+  t.notes.push(result);
+  (s.chats[t.lease] ??= []).push({
+    role: 'assistant',
+    text: t.id + ' — ' + result,
+    id: uid(),
+    timestamp: new Date(now).toISOString(),
+  });
+  queue(s, 'Update', t.lease, 'closed:' + id, result, now, id);
+  const repair = s.db.maintenance_tickets.find((r) => r.ticket_id === id);
+  if (repair) repair.status = 'Resolved';
+}
+export function emergency(text: string) {
+  return /\b(emergency|fire|smoke|flood\w*|sparks?|gas leak|gas smell|smell gas|smell of gas|burning smell|gushing|no heat|cannot lock|can.t lock|carbon monoxide|burst pipe|actively leaking|sewage backup|immediate danger)\b/i.test(
+    text,
+  );
+}
+const topics: [RegExp, string][] = [
+  [/\b(dispute|incorrect|wrong charge|overcharged|charged twice|double charge)/i, 'Billing dispute'],
+  [
+    /\b(extension|payment plan|extra time|pay later|another week|pay next|cannot pay|can.t pay|late payment request)/i,
+    'Payment arrangement',
+  ],
+  [
+    /\b(i |we )?(already |just )?(paid|sent (?:you |my |the )?(?:\$?\d|rent|payment)|made a payment|zelle[d]? you|dropped off (?:a |the )?check)\b|\bi (?:already )?sent \$?\d/i,
+    'Payment verification',
+  ],
+  [/move.?out|moving out|vacat|end my lease/i, 'Move-out'],
+  [/noise|noisy|complaint|too loud|harass|disturb/i, 'Complaint'],
+  [
+    /repair|leak|broken|plumb|toilet|outlet|stopped working|not working|won.t work|fix |clog|maintenance|mold|heater|thermostat/i,
+    'Repair',
+  ],
+  [/renew|request|permission|change my lease|add .*lease/i, 'Lease request'],
+];
+export function chat(
+  s: State,
+  l: Lease,
+  text: string,
+  now: number,
+  photo = '',
+  reference = '',
+  ai?: {reply?: string; category?: string; shouldCreateTicket?: boolean; emergencyAlertOwner?: boolean},
+) {
+  const id = l.lease_id;
+  requireThat(
+    typeof text === 'string' &&
+      text.trim() &&
+      text.length <= 3000 &&
+      (!photo || /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(photo)),
+  );
+  const log = (s.chats[id] ??= []);
+  const stamp = new Date(now).toISOString();
+  const open = s.cases.filter((c) => c.lease === id && !c.closed);
+  const linked = open.find((c) => c.id === reference || text.includes(c.id));
+  const last = open[0];
+  const urgent = emergency(text) || !!ai?.emergencyAlertOwner;
+  const status = /status|any updates?|what.s happening|where.*repair/i.test(text);
+  const matched = topics.find(([re]) => re.test(text))?.[1];
+  const isQuestion = /^(what|how|can |am |when |where |do |is |are |does |have |why )|\?$/i.test(text);
+  let category = urgent ? 'Emergency' : matched;
+  if (
+    !urgent &&
+    category === 'Payment verification' &&
+    /^(have i|did i|when|how much|what if)/i.test(text)
+  )
+    category = undefined;
+  if (
+    isQuestion &&
+    !urgent &&
+    /^(what|how|when|where|can i|am i|does)/i.test(text) &&
+    /payment methods?|pay rent|pay by|pay with|rent due/i.test(text)
+  )
+    category = undefined;
+  let answer = '',
+    ticket: Case | undefined;
+  const due = balance(s, id);
+  if (!urgent && status) {
+    const found =
+      linked ||
+      open.find((t) => !matched || t.category === matched) ||
+      s.cases.find((t) => t.lease === id && (!matched || t.category === matched));
+    answer = found
+      ? found.id + ' — ' + found.subject + ' · ' + found.status
+      : 'No matching request found. Please describe the issue.';
+  } else if (!category && /payment methods?|how (can|do) i pay|pay by|pay with/i.test(text)) {
+    answer =
+      'Check Home for online payment availability. For payments made outside the portal, report the amount, date and method here for verification.';
+  } else if (
+    !category &&
+    /balance|how much.*(owe|rent|paid)|rent due|when.*rent|have i paid/i.test(text)
+  ) {
+    answer =
+      'Recorded balance: ' +
+      money(due) +
+      '. Monthly rent: ' +
+      money(l.rent_amount) +
+      ', due on day ' +
+      l.due_day +
+      '.' +
+      (claim(s, id) ? ' A payment is awaiting verification.' : '');
+  } else if (
+    !category &&
+    !linked &&
+    !photo &&
+    isQuestion &&
+    ai?.category === 'lease_qa' &&
+    !ai.shouldCreateTicket &&
+    ai.reply
+  ) {
+    answer = ai.reply;
+  } else if (
+    !category &&
+    !linked &&
+    !photo &&
+    isQuestion &&
+    /trash|recycl|utilit|garbage pickup/i.test(text) &&
+    s.db.properties_units.find((u) => u.unit_id === l.unit_id)?.utility_notes
+  ) {
+    answer = 'Unit notes: ' + s.db.properties_units.find((u) => u.unit_id === l.unit_id)?.utility_notes;
+  } else if (
+    !category &&
+    !linked &&
+    !photo &&
+    isQuestion &&
+    /pet|dog|cat|lease terms|lease end|smoking/i.test(text) &&
+    l.lease_summary_text
+  ) {
+    answer = 'Your lease summary: ' + l.lease_summary_text;
+  } else if (!category && !linked && !photo && /^(hello|hi|thanks|thank you)[!. ]*$/i.test(text)) {
+    answer = 'How can I help with rent, your lease or a repair?';
+  } else {
+    if (
+      !category &&
+      last &&
+      /^(it |still |also |this is |same |here is |here.s |the same |again )/i.test(text)
+    )
+      category = last.category;
+    if (
+      !category &&
+      last?.category === 'Payment verification' &&
+      /\$|zelle|cash|check|yesterday|today/i.test(text)
+    )
+      category = last.category;
+    category ??= linked?.category || (photo || ai?.shouldCreateTicket ? 'Repair' : 'General request');
+    const verify = category === 'Payment verification';
+    if (
+      verify &&
+      !claim(s, id) &&
+      s.cases.some(
+        (c) =>
+          c.lease === id &&
+          c.category === category &&
+          c.closed &&
+          now < c.created + day &&
+          c.subject === text.slice(0, 160),
+      )
+    ) {
+      log.push({
+        role: 'assistant',
+        id: uid(),
+        timestamp: stamp,
+        text: 'This payment report was already reviewed. Check your balance and decision history.',
+      });
+      return;
+    }
+    ticket = open.find(
+      (c) =>
+        c.category === category &&
+        (verify ||
+          c.id === linked?.id ||
+          (!linked &&
+            c.id === last?.id &&
+            /^(it |still |also |this is |same |here is |here.s |the same |again )/i.test(text)) ||
+          c.subject === text.slice(0, 160)),
+    );
+    if (!ticket) {
+      const deadline = new Date(now + day);
+      while ([0, 6].includes(deadline.getUTCDay())) deadline.setUTCDate(deadline.getUTCDate() + 1);
+      ticket = {
+        id: 'TKT-' + uid().slice(0, 12),
+        lease: id,
+        category,
+        subject: text.slice(0, 160),
+        notes: [],
+        created: now,
+        status: 'Open',
+        urgent,
+        deadline: +deadline,
+      };
+      s.cases.unshift(ticket);
+      if (urgent || category === 'Repair')
+        s.db.maintenance_tickets.unshift({
+          ticket_id: ticket.id,
+          lease_id: id,
+          unit_id: l.unit_id,
+          created_at: stamp,
+          issue_summary: ticket.subject,
+          ai_triage_notes: 'Reported in chat',
+          urgency: urgent ? 'Emergency' : 'Normal',
+          photo_url: photo,
+          status: 'New',
+          assigned_vendor: '',
+          estimated_cost: 0,
+        });
+      if (
+        urgent ||
+        verify ||
+        ['Payment arrangement', 'Billing dispute', 'Lease request', 'Move-out'].includes(category)
+      )
+        queue(s, 'Alert', id, 'new:' + ticket.id, category + ' needs attention.', now, ticket.id);
+      queue(
+        s,
+        'Ticket',
+        id,
+        'ticket:' + ticket.id,
+        'We received your request. Follow it in the renter portal.',
+        now,
+        ticket.id,
+      );
+    }
+    ticket.notes.push(text);
+    if (photo) ticket.photo = photo;
+    if (verify) {
+      const amount = text.replaceAll(',', '').match(/(?:\$|paid |sent |amount )\s*(\d+(?:\.\d\d?)?)/i);
+      if (amount) ticket.amount = Number(amount[1]);
+      ticket.method =
+        ['Zelle', 'Cash', 'Check'].find((m) => text.toLowerCase().includes(m.toLowerCase())) ||
+        ticket.method;
+    }
+    answer = urgent
+      ? 'If there is immediate danger, contact local emergency services now. Do not wait for a reply.'
+      : verify
+        ? 'Payment verification is open. Please include the amount, date and method if missing. Your balance changes only after confirmation.'
+        : 'Your ' + category.toLowerCase() + ' is on file. Reply on this ticket to add details.';
+  }
+  log.push(
+    {role: 'tenant', id: uid(), timestamp: stamp, text, photoDataUrl: photo},
+    {role: 'assistant', id: uid(), timestamp: stamp, text: answer, createdTicketId: ticket?.id},
+  );
+  return ticket;
+}
+const shift = (iso: string, n: number) => new Date(Date.parse(iso) + n * day).toISOString().slice(0, 10);
+function dueOn(month: string, n: number) {
+  const [y, m] = month.split('-').map(Number);
+  return month + '-' + String(Math.min(n, new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0');
+}
+export function run(s: State, now: number, fees = false) {
+  const today = date(now),
+    month = today.slice(0, 7);
+  for (const t of s.cases) {
+    if (t.closed) continue;
+    if (t.category === 'Payment verification' && now >= t.created + day)
+      queue(
+        s,
+        'Alert',
+        t.lease,
+        'expired:' + t.id,
+        'Payment still unverified. Penalties remain on hold.',
+        now,
+        t.id,
+      );
+    else if (
+      t.urgent &&
+      !t.ack &&
+      now >= t.created + Number(process.env.PM_BACKUP_MINUTES || 15) * 60000
+    )
+      queue(s, 'Backup', t.lease, 'backup:' + t.id, 'Emergency has not been acknowledged.', now, t.id);
+    else if (!t.urgent && now >= t.deadline)
+      queue(
+        s,
+        'Alert',
+        t.lease,
+        'stale:' + t.id,
+        'Request still open after one business day.',
+        now,
+        t.id,
+      );
+  }
+  for (const l of s.db.leases) {
+    if (today < l.start_date || today > l.end_date) continue;
+    const id = l.lease_id,
+      due = dueOn(month, l.due_day);
+    const upcoming = shift(today, s.lead);
+    const has = (type: string, ym: string) =>
+      s.db.rent_ledger.some((e) => e.lease_id === id && e.type === type && e.date.startsWith(ym));
+    if (due <= today && due >= s.start && !has('Charge', month)) {
+      addEntry(
+        s,
+        {
+          entry_id: 'rent:' + id + due,
+          lease_id: id,
+          date: due,
+          type: 'Charge',
+          amount: l.rent_amount,
+          payment_method: 'System',
+          notes: 'Monthly rent',
+          receipt_url: '',
+        },
+        now,
+      );
+    }
+    if (shift(today, 30) === l.end_date)
+      queue(
+        s,
+        'Renewal',
+        id,
+        'renew:' + id + today,
+        'Your lease ends on ' + l.end_date + '. Contact management about renewal.',
+        now,
+      );
+    if (held(s, id, now)) continue;
+    let amount = balance(s, id);
+    const next =
+      upcoming === dueOn(upcoming.slice(0, 7), l.due_day) &&
+      upcoming <= l.end_date &&
+      !has('Charge', upcoming.slice(0, 7));
+    const cycle = today >= due ? due : dueOn(shift(month + '-01', -1).slice(0, 7), l.due_day);
+    const age = (Date.parse(today) - Date.parse(cycle)) / day;
+    if (cycle < l.start_date && today < due && !next) continue;
+    if (
+      amount > 0 &&
+      cycle >= l.start_date &&
+      cycle >= s.start &&
+      age >= Math.max(1, l.grace_days) &&
+      !held(s, id, now, true) &&
+      s.rules['Pay or Quit'] !== 'Disabled'
+    ) {
+      const draftKey = 'formal:' + id + cycle;
+      if (!s.mail.some((m) => m.key === draftKey)) {
+        s.mail.push({
+          id: uid(),
+          key: draftKey,
+          kind: 'Pay or Quit',
+          status: 'Review only',
+          lease: id,
+          text: 'Review outstanding rent and local requirements before preparing any formal notice.',
+          at: now,
+          tries: 0,
+          next: now,
+        });
+        queue(
+          s,
+          'Alert',
+          id,
+          'review:' + draftKey,
+          'Formal notice review needed. Nothing has been issued.',
+          now,
+        );
+      }
+    }
+    if (
+      amount > 0 &&
+      fees &&
+      cycle >= l.start_date &&
+      age >= Math.max(1, l.grace_days) &&
+      cycle >= s.start &&
+      l.late_fee_amount > 0 &&
+      !held(s, id, now, true) &&
+      !has('Late Fee', cycle.slice(0, 7)) &&
+      !s.db.rent_ledger.some((e) => e.entry_id === 'fee:' + id + cycle)
+    ) {
+      const key = 'fee:' + id + cycle;
+      addEntry(
+        s,
+        {
+          entry_id: key,
+          lease_id: id,
+          date: today,
+          type: 'Late Fee',
+          amount: l.late_fee_amount,
+          payment_method: 'System',
+          notes: 'Late fee for ' + cycle,
+          receipt_url: '',
+        },
+        now,
+      );
+      amount = balance(s, id);
+      queue(
+        s,
+        'Fee',
+        id,
+        key,
+        'Late fee ' + money(l.late_fee_amount) + '. Current balance ' + money(amount) + '.',
+        now,
+        undefined,
+        amount,
+      );
+      continue;
+    }
+    if (next && amount + l.rent_amount > 0)
+      queue(
+        s,
+        'Upcoming',
+        id,
+        'rent:' + id + today,
+        'Rent of ' +
+          money(l.rent_amount) +
+          ' is due ' +
+          upcoming +
+          '. Check your account for credits and payments.',
+        now,
+        undefined,
+        amount,
+      );
+    else if (
+      amount > 0 &&
+      !s.mail.some((m) => m.key === 'fee:' + id + cycle && date(m.at) === today) &&
+      (age === 0 ||
+        age % 7 === 1 ||
+        s.cases.some(
+          (t) =>
+            t.lease === id &&
+            !t.closed &&
+            t.category === 'Payment verification' &&
+            date(t.created + day) === today,
+        ))
+    )
+      queue(
+        s,
+        age === 0 ? 'Due' : 'Overdue',
+        id,
+        'rent:' + id + today,
+        'Outstanding balance ' +
+          money(amount) +
+          '. If payment is under review, check your ticket before paying again.',
+        now,
+        undefined,
+        amount,
+      );
+  }
+  for (const m of s.mail)
+    if (m.status === 'Review only' && balance(s, m.lease) <= 0) m.status = 'Cancelled';
+  for (const m of s.mail)
+    if (['Queued', 'Approval'].includes(m.status) && !eligible(s, m, now)) m.status = 'Cancelled';
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: process.env.PM_ZONE || 'America/Chicago',
+    }).format(now),
+  );
+  if (hour >= 18) {
+    const rows = s.db.rent_ledger.filter((e) => e.date === today && e.type === 'Payment');
+    const total = s.db.leases.reduce((n, l) => n + Math.max(0, balance(s, l.lease_id)), 0);
+    queue(
+      s,
+      'Digest',
+      '',
+      'digest:' + today,
+      'Collected ' +
+        money(rows.reduce((n, e) => n + e.amount, 0)) +
+        '. Outstanding ' +
+        money(total) +
+        '. Open requests ' +
+        s.cases.filter((c) => !c.closed).length +
+        '. Resolved today ' +
+        s.cases.filter((c) => c.closed && date(c.closed) === today).length +
+        '. Messages today ' +
+        s.mail.filter((m) => date(m.at) === today).length +
+        '. Failed ' +
+        s.mail.filter((m) => m.status === 'Failed').length +
+        '. Approvals ' +
+        s.mail.filter((m) => m.status === 'Approval').length +
+        '.',
+      now,
+    );
+  }
+}

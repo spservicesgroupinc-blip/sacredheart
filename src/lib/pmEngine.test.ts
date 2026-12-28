@@ -67,10 +67,10 @@ test('runDailyRentEngine applies late fees & overdue notices past grace period',
   assert.equal(jan7.report.lateFeesApplied, 0);
 });
 
-test('runDailyRentEngine sends reminders 3 days before due day (28th)', () => {
+test('runDailyRentEngine sends reminders five calendar days before rent is due', () => {
   const db = createSeedDatabase();
-  const dec28 = runDailyRentEngine(db, '2026-12-28');
-  assert.equal(dec28.report.remindersQueued, 4);
+  const dec27 = runDailyRentEngine(db, '2026-12-27');
+  assert.equal(dec27.report.remindersQueued, 4);
 });
 
 test('matchVendorForTrade matches exact trade and falls back cleanly', () => {
@@ -122,10 +122,10 @@ test('generateAppsScriptCodeGs outputs syntactically valid JS defaulting to open
   assert.ok(script.includes("OPENROUTER_MODEL: 'openrouter/free'"));
   assert.equal(script.toLowerCase().includes('gemini'), false);
 
-  // Verify one-click full setup & 8 AM trigger installation
+  // The server is the only scheduler
   assert.ok(script.includes('function setupKeystonePM()'));
-  assert.ok(script.includes("ScriptApp.newTrigger('runDailyRentEngine')"));
-  assert.ok(script.includes('.atHour(8)'));
+  assert.ok(!script.includes("ScriptApp.newTrigger('runDailyRentEngine')"));
+  assert.ok(script.includes('PM_EXPORT_KEY'));
   assert.ok(script.includes('seedStarterDataIfEmpty_'));
   assert.ok(script.includes('Keystone PM Storage'));
 

@@ -85,7 +85,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           title="Install Keystone PM"
           subtitle={
             platform === 'desktop'
-              ? 'Opens in its own window and works offline'
+              ? 'Opens in its own window'
               : 'Opens full screen from your home screen'
           }
           closeLabel="Close install guide"

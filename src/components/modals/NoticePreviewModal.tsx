@@ -21,7 +21,7 @@ interface NoticePreviewModalProps {
   initialNoticeType?: NoticeType;
   readOnlyNotice?: NoticeLogEntry | null;
   onClose: () => void;
-  onLogNotice?: (notice: Omit<NoticeLogEntry, 'notice_id'>) => void;
+  onLogNotice?: (notice: Omit<NoticeLogEntry, 'notice_id'>) => Promise<boolean>;
 }
 
 const NOTICE_TYPES: NoticeType[] = [
@@ -77,9 +77,9 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
     return generateNoticeDocumentContent(noticeType, selectedUnit, selectedLease, balance, dateIso);
   }, [noticeType, selectedUnit, selectedLease, balance, dateIso]);
 
-  const handleDispatchNotice = (close: () => void) => {
+  const handleDispatchNotice = async (close: () => void) => {
     if (!selectedLease || !onLogNotice) return;
-    onLogNotice({
+    const saved=await onLogNotice({
       lease_id: selectedLease.lease_id,
       date_sent: dateIso,
       notice_type: noticeType,
@@ -87,6 +87,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
       pdf_url: '',
       status: deliveryMethod === 'Email' ? 'Marked as sent' : 'Marked as posted',
     });
+    if(!saved)return;
     setSentSuccess(true);
     window.setTimeout(() => {
       close();

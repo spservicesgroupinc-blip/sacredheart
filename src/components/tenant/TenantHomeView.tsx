@@ -11,7 +11,7 @@ interface TenantHomeViewProps {
   unit: PropertyUnit;
   lease: Lease;
   ledger: RentLedgerEntry[];
-  onSubmitOnlinePayment: (amount: number) => void;
+  online:boolean; onSubmitOnlinePayment: () => Promise<void>;
   onGoToAIChat: () => void;
   onGoToForms: () => void;
 }
@@ -20,12 +20,12 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
   unit,
   lease,
   ledger,
-  onSubmitOnlinePayment,
+  online,onSubmitOnlinePayment,
   onGoToAIChat,
   onGoToForms,
 }) => {
   const [paying, setPaying] = useState(false);
-  const [paidConfirmation, setPaidConfirmation] = useState(false);
+
   const [showLeaseModal, setShowLeaseModal] = useState(false);
 
   const unitLedger = ledger
@@ -35,15 +35,10 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
 
   const balance = calculateLeaseBalance(lease.lease_id, ledger);
 
-  const handleOnlinePay = () => {
-    if (lease.block_online_payments || balance <= 0) return;
+  const handleOnlinePay = async () => {
+    if(!online){onGoToAIChat();return}
     setPaying(true);
-    window.setTimeout(() => {
-      onSubmitOnlinePayment(balance);
-      setPaying(false);
-      setPaidConfirmation(true);
-      window.setTimeout(() => setPaidConfirmation(false), 3000);
-    }, 350);
+    try{await onSubmitOnlinePayment()}finally{setPaying(false)}
   };
 
   return (
@@ -85,7 +80,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                       onClick={handleOnlinePay}
                       className="mt-4 min-h-12 rounded-control bg-ink px-4 text-label font-semibold text-on-ink hover:bg-ink-raised"
                     >
-                      {paying ? 'Recording payment…' : `Record payment of ${money(balance)}`}
+                      {paying ? 'Opening checkout…' : online?`Pay ${money(balance)}`:'Report a payment'}
                     </button>
                   )}
                 </div>
@@ -106,8 +101,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                 </div>
               ) : balance > 0 ? (
                 <p className="mt-3 text-label text-subtext">
-                  This demo does not move money yet. Recording a payment only updates the ledger in
-                  this browser.
+                  {online?'Payments post after provider confirmation.':'Use chat to report an external payment for verification.'}
                 </p>
               ) : (
                 <p
@@ -115,9 +109,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                   className="mt-4 flex items-start gap-2 text-label font-medium text-success"
                 >
                   <span>
-                    {paidConfirmation
-                      ? 'Payment recorded in the ledger. No money was moved.'
-                      : 'Your account is paid in full. Thank you!'}
+                    Your account is paid in full. Thank you!
                   </span>
                 </p>
               )}

@@ -1,44 +1,26 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {
-  AITriageResult,
-  ChatMessage,
-  Lease,
-  MaintenanceTicket,
-  PropertyUnit,
-  Vendor,
-} from '../../types/pm';
+import {ChatMessage, Lease, PropertyUnit} from '../../types/pm';
 import {compressImageFile} from '../../lib/compressImage';
-import {matchVendorForTrade} from '../../lib/pmEngine';
-import {buttonClass, inputClass, Line, Page, PickRow} from '../ui/controls';
+import {buttonClass, inputClass, Page, PickRow} from '../ui/controls';
 
 interface TenantAIChatViewProps {
   unit: PropertyUnit;
   lease: Lease;
-  vendors: Vendor[];
   messages: ChatMessage[];
-  onAppendMessage: (msg: ChatMessage) => void;
-  onCreateTicket: (ticket: Omit<MaintenanceTicket, 'ticket_id' | 'created_at'>) => string;
+  onSend: (text: string, photo?: string) => Promise<boolean>;
 }
 
 const QUICK_PROMPTS = [
+  'How much do I owe?',
   'Am I allowed to have a dog?',
   'When is trash and recycling pickup?',
   'My kitchen outlet stopped working.',
   'Water is actively leaking under my kitchen sink!',
 ];
 
-export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
-  unit,
-  lease,
-  vendors,
-  messages,
-  onAppendMessage,
-  onCreateTicket,
-}) => {
+export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({unit, lease, messages, onSend}) => {
   const [input, setInput] = useState('');
-  const [photo, setPhoto] = useState<{dataUrl: string; base64: string; mimeType: string} | null>(
-    null,
-  );
+  const [photo, setPhoto] = useState<{dataUrl: string; base64: string; mimeType: string} | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -71,75 +53,13 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
     const finalText = text || 'Please inspect this maintenance photo from my unit.';
     const attachedPhoto = photo;
 
-    const tenantMsg: ChatMessage = {
-      id: `MSG-${Date.now()}-t`,
-      role: 'tenant',
-      text,
-      photoDataUrl: attachedPhoto?.dataUrl,
-      timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}),
-    };
-
-    onAppendMessage(tenantMsg);
-    setInput('');
-    setPhoto(null);
-    setError('');
     setLoading(true);
-
+    setError('');
     try {
-      const response = await fetch('/api/ai/triage', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          message: finalText,
-          photoBase64: attachedPhoto?.base64,
-          photoMimeType: attachedPhoto?.mimeType,
-          unit,
-          lease,
-          vendors,
-          history: messages.slice(-6).map((m) => ({role: m.role, text: m.text})),
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok || !data.ok) {
-        throw new Error(data.error || 'AI triage service returned an error.');
-      }
-
-      const triage = data.triage as AITriageResult;
-      let createdTicketId: string | undefined;
-      let matchedVendorName: string | undefined;
-
-      if (triage.shouldCreateTicket || triage.emergencyAlertOwner) {
-        const matchedVendor = matchVendorForTrade(vendors, triage.recommendedTrade);
-        matchedVendorName = matchedVendor?.name ?? '';
-        createdTicketId = onCreateTicket({
-          unit_id: unit.unit_id,
-          lease_id: lease.lease_id,
-          issue_summary: triage.issueSummary || finalText.slice(0, 80),
-          ai_triage_notes: triage.triageNotes || triage.reply,
-          urgency: triage.urgency,
-          photo_url: attachedPhoto?.dataUrl ?? '',
-          status: triage.emergencyAlertOwner ? 'New' : 'Needs Approval',
-          assigned_vendor: matchedVendorName,
-          estimated_cost: Number(triage.estimatedCost) || 0,
-        });
-      }
-
-      onAppendMessage({
-        id: `MSG-${Date.now()}-a`,
-        role: 'assistant',
-        text: triage.reply,
-        timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}),
-        triage,
-        createdTicketId,
-        matchedVendorName,
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not reach the maintenance assistant. Please try again.',
-      );
+      if (await onSend(finalText, attachedPhoto?.dataUrl)) {
+        setInput('');
+        setPhoto(null);
+      } else setError('Request not saved. Your message is still here.');
     } finally {
       setLoading(false);
     }
@@ -147,7 +67,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
 
   return (
     <Page
-      title="Ask or report a repair"
+      title="Ask management"
       subtitle={`Unit ${unit.unit_number}. Answers come from an AI assistant, so check anything important.`}
     >
       <div className="max-w-3xl space-y-4 pb-8">
@@ -158,15 +78,14 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
                 Hi {lease.tenant_name.split(' ')[0]}, how can I help with Unit {unit.unit_number}?
               </h2>
               <p className="mt-2 text-copy">
-                Ask any question about your lease terms, or snap a photo of a leak, broken outlet, or
-                thermostat for troubleshooting steps. A repair becomes a ticket for the owner to
-                approve.
+                Ask about your balance or lease, report a payment or request a repair. Include the date,
+                amount and method for payments.
               </p>
             </div>
 
             <div>
               <p className="mb-1 text-label font-medium text-heading">Try one of these</p>
-              <PickRow label="Quick demo questions">
+              <PickRow label="Quick questions">
                 {QUICK_PROMPTS.map((q) => (
                   <button
                     key={q}
@@ -185,35 +104,15 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
 
         {messages.map((msg) => {
           const isTenant = msg.role === 'tenant';
-          const isEmergency = msg.triage?.emergencyAlertOwner;
 
           return (
             <div
               key={msg.id}
               className={`flex flex-col gap-2 ${isTenant ? 'items-end' : 'items-start'}`}
             >
-              {isEmergency && (
-                <div
-                  role="alert"
-                  className="w-full rounded-control border border-danger bg-danger-soft p-4 text-danger sm:max-w-[80%]"
-                >
-                  <p className="flex items-center gap-2 text-label font-semibold">
-                    Shut it off first
-                  </p>
-                  <p className="mt-1 text-copy">
-                    {msg.triage?.shutoffInstructions || unit.shutoff_valve_location}
-                  </p>
-                  <p className="mt-2 text-label font-medium">
-                    Then call your landlord. This app has not alerted anyone.
-                  </p>
-                </div>
-              )}
-
               <div
                 className={`max-w-[88%] min-w-0 rounded-control px-4 py-3 text-copy break-words sm:max-w-[80%] ${
-                  isTenant
-                    ? 'bg-neutral text-heading'
-                    : 'bg-surface text-body'
+                  isTenant ? 'bg-neutral text-heading' : 'bg-surface text-body'
                 }`}
               >
                 <p className="sr-only">{isTenant ? 'You said' : 'Assistant said'}</p>
@@ -232,14 +131,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
               {msg.createdTicketId && (
                 <div className="w-full border-y border-hairline py-3 sm:max-w-[80%]">
                   <p className="flex items-center gap-2 text-label font-semibold text-heading">
-                    Work order logged: {msg.createdTicketId}
-                  </p>
-                  <dl className="mt-1 divide-y divide-hairline">
-                    <Line label="Matched contractor">{msg.matchedVendorName || 'None yet'}</Line>
-                    <Line label="Urgency">{msg.triage?.urgency}</Line>
-                  </dl>
-                  <p className="text-meta text-subtext">
-                    Waiting for the owner’s approval. No contractor has been contacted.
+                    Request: {msg.createdTicketId}
                   </p>
                 </div>
               )}
@@ -313,8 +205,8 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
               type="text"
               name="message"
               autoComplete="off"
-              aria-label="Message maintenance assistant"
-              placeholder="Question or repair"
+              aria-label="Message management"
+              placeholder="Message management"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               className={`${inputClass()} flex-1`}

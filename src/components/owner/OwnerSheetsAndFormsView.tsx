@@ -12,7 +12,7 @@ interface OwnerSheetsAndFormsViewProps {
   onToggleDarkMode: () => void;
   onUpdateApplicationStatus: (appId: string, status: RentalApplication['status']) => void;
   onAcknowledgeVacate: (vacateId: string) => void;
-  onResetDatabase: () => void;
+  onResetDatabase?: () => void;
   onSyncFromGas: (remoteDb: Partial<PMDatabase>) => void;
 }
 
@@ -146,7 +146,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
     try {
       const res = await fetch('/api/gas/proxy', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json',Authorization:sessionStorage.getItem('pm.session')||''},
         body: JSON.stringify({gasUrl: gasUrl.trim(), method: 'GET'}),
       });
       const data = await res.json();
@@ -160,7 +160,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       onSyncFromGas(data);
       setGasStatus({
         type: 'ok',
-        msg: 'Synced live tables from your Google Sheet PM_Database.',
+        msg: 'Read-only connection verified. No data replaced.',
       });
     } catch {
       setGasStatus({
@@ -401,7 +401,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
 
       <Section
         title="Google Sheet"
-        description="Connects the app to your own Google Sheet, with daily rent and late-notice emails at 8:00 AM."
+        description="Legacy export only. Keep the old rent trigger off. The server manages rent and notices."
       >
         <ol className="space-y-8">
           <li>
@@ -497,14 +497,14 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             <h3 className="text-copy">2. Run setupKeystonePM() once</h3>
             <p className="mt-1 max-w-[65ch] text-label text-subtext">
               Select <span className="font-code text-body">setupKeystonePM</span> and click Run. It
-              builds all 9 tabs, Drive folders, starter rows, and the daily 8:00 AM email trigger.
+              builds the tables and removes the old daily rent trigger.
             </p>
           </li>
 
           <li>
-            <h3 className="text-copy">3. Add OpenRouter Key &amp; Deploy</h3>
+            <h3 className="text-copy">3. Configure the read-only export</h3>
             <p className="mt-1 max-w-[65ch] text-label text-subtext">
-              Set <span className="font-code break-words text-body">OPENROUTER_API_KEY</span> in
+              Set <span className="font-code break-words text-body">PM_EXPORT_KEY</span> in
               Script Properties, choose Deploy, then Web App, and paste the URL here.
             </p>
             <form onSubmit={handleTestGasConnection} className="mt-4">
@@ -525,7 +525,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                   disabled={gasStatus.type === 'loading'}
                   className={buttonClass('secondary', 'shrink-0')}
                 >
-                  {gasStatus.type === 'loading' ? 'Syncing…' : 'Sync Google Sheet'}
+                  {gasStatus.type === 'loading' ? 'Syncing…' : 'Check connection'}
                 </button>
               </div>
               {!isLegalNote && statusNote}
@@ -559,7 +559,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
         </div>
       </Section>
 
-      <Section
+      {onResetDatabase&&      <Section
         title="Start over"
         description="Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged entries."
       >
@@ -569,7 +569,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           variant="destructive"
           onConfirm={onResetDatabase}
         />
-      </Section>
+      </Section>}
 
       <div className="border-t border-hairline py-4">
         <div className="flex flex-wrap gap-x-6 text-label">
@@ -579,7 +579,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
               e.preventDefault();
               setGasStatus({
                 type: 'ok',
-                msg: 'Privacy: All property data stays in your browser or your own Google Sheet.',
+                msg: 'Privacy: The server stores portfolio records. Email and payment providers receive data when configured.',
               });
             }}
             className="inline-flex min-h-11 items-center text-accent underline underline-offset-4"

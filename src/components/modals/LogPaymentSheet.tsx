@@ -12,11 +12,11 @@ interface LogPaymentSheetProps {
   ledger: RentLedgerEntry[];
   initialLeaseId?: string;
   onClose: () => void;
-  onSave: (entry: Omit<RentLedgerEntry, 'entry_id'>) => void;
+  onSave: (entry: Omit<RentLedgerEntry, 'entry_id'>) => Promise<boolean>;
 }
 
-const METHODS: PaymentMethod[] = ['Zelle', 'Cash', 'Check', 'Online'];
-const ENTRY_TYPES: LedgerEntryType[] = ['Payment', 'Credit', 'Charge', 'Late Fee'];
+const METHODS: PaymentMethod[] = ['Zelle', 'Cash', 'Check', 'Other'];
+const ENTRY_TYPES: LedgerEntryType[] = ['Payment', 'Credit', 'Charge'];
 
 export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
   units,
@@ -59,7 +59,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
     setError('');
   };
 
-  const handleSubmit = (e: React.FormEvent, close: () => void) => {
+  const [saving,setSaving]=useState(false);
+  const handleSubmit = async (e: React.FormEvent, close: () => void) => {
     e.preventDefault();
     const numeric = Number(amount);
     if (!leaseId) {
@@ -73,7 +74,9 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       return;
     }
 
-    onSave({
+    if(saving)return;
+    setSaving(true);
+    const saved=await onSave({
       lease_id: leaseId,
       date,
       type: entryType,
@@ -82,7 +85,8 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       notes: notes.trim(),
       receipt_url: '',
     });
-    close();
+    setSaving(false);
+    if(saved)close();
   };
 
   return (

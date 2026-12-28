@@ -16,6 +16,7 @@ interface OwnerLedgerViewProps {
   onOpenLogPayment: (leaseId?: string) => void;
   onOpenGenerateNotice: (leaseId?: string) => void;
   onPreviewNotice: (notice: NoticeLogEntry) => void;
+  lead:number;
   onRunRentEngine: (dateIso: string) => void;
 }
 
@@ -27,7 +28,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
   onOpenLogPayment,
   onOpenGenerateNotice,
   onPreviewNotice,
-  onRunRentEngine,
+  lead,onRunRentEngine,
 }) => {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('All');
   const [search, setSearch] = useState('');
@@ -104,7 +105,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
           className="mb-8 rounded-control bg-surface p-4 md:p-6"
         >
           <p className="text-copy font-semibold text-heading">
-            Last run: {day(lastEngineReport.runDate)}
+            Preview: {day(lastEngineReport.runDate)}
           </p>
           <p className="money mt-1 text-label text-body">
             {lastEngineReport.chargesCreated} charges, {lastEngineReport.remindersQueued} reminders to send,{' '}
@@ -186,10 +187,9 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
 
         <aside aria-label="Rent engine and notices" className="min-w-0 space-y-10">
           <section>
-            <h2 className="text-section">Run rent</h2>
+            <h2 className="text-section">Preview rent</h2>
             <p className="mt-2 text-label text-subtext">
-              Posts rent on the 1st, queues reminders on the 28th, and applies late fees after the
-              5-day grace period. It runs daily at 8:00 AM once your Apps Script is set up.
+              Check the schedule without posting charges or sending email. Dates follow each lease.
             </p>
 
             <label htmlFor="rent-engine-date" className={`${labelClass} mt-4`}>
@@ -205,7 +205,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
             />
 
             <div role="group" aria-label="Quick dates" className="mt-2 flex flex-wrap gap-2">
-              {rentRunDates(todayIso()).map(({iso, what}) => (
+              {rentRunDates(todayIso(),lead).map(({iso, what}) => (
                 <Pick key={iso} active={engineDate === iso} onClick={() => setEngineDate(iso)}>
                   {day(iso).replace(/, \d{4}$/, '')}, {what}
                 </Pick>
@@ -217,7 +217,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
               onClick={() => onRunRentEngine(engineDate)}
               className={buttonClass('secondary', 'mt-4 w-full')}
             >
-              Run for this date
+              Preview this date
             </button>
           </section>
 

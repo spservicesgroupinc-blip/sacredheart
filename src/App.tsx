@@ -5,11 +5,8 @@
 
 import React, {useEffect, useMemo, useState} from 'react';
 import {
-  ChatMessage,
-  MaintenanceTicket,
   MoveInspection,
   NoticeLogEntry,
-  PMDatabase,
   PropertyUnit,
   RentalApplication,
   RentEngineRunReport,
@@ -18,15 +15,9 @@ import {
   VacateNotice,
   Vendor,
 } from './types/pm';
-import {createSeedDatabase} from './data/seedDatabase';
 import {todayIso} from './lib/dates';
-import {calculatePortfolioKPIs, runDailyRentEngine} from './lib/pmEngine';
-import {
-  OwnerTab,
-  parseLaunchIntent,
-  PortalMode,
-  TenantTab,
-} from './lib/pwaNavigation';
+import {calculatePortfolioKPIs} from './lib/pmEngine';
+import {OwnerTab, parseLaunchIntent, PortalMode, TenantTab} from './lib/pwaNavigation';
 import {inputClass} from './components/ui/controls';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {PWAUpdatePrompt} from './components/PWAUpdatePrompt';
@@ -42,42 +33,14 @@ import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
 import {NoticePreviewModal} from './components/modals/NoticePreviewModal';
 import {UnitDetailSheet} from './components/modals/UnitDetailSheet';
 
-const DB_STORAGE_KEY = 'keystone_pm_db_v1';
-const CHAT_STORAGE_KEY = 'keystone_pm_chat_v1';
+import {Automation, logout, type Portfolio, type Send} from './Portfolio';
 const THEME_STORAGE_KEY = 'keystone_pm_theme_v1';
 
-function loadInitialChats(): Record<string, ChatMessage[]> {
-  try {
-    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Record<string, ChatMessage[]>;
-      if (parsed && typeof parsed === 'object') {
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return {};
-}
-
-function loadInitialDb(): PMDatabase {
-  try {
-    const raw = window.localStorage.getItem(DB_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PMDatabase;
-      if (Array.isArray(parsed.properties_units) && Array.isArray(parsed.leases)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return createSeedDatabase();
-}
-
-export default function App() {
-  const [db, setDb] = useState<PMDatabase>(() => loadInitialDb());
+export default function App({p, send}: {p: Portfolio; send: Send}) {
+  const db = p.db,
+    chatByLease = p.chats;
+  const renter = p.role !== 'owner';
+  const [target, setTarget] = useState(new URLSearchParams(location.search).get('ticket') || '');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
@@ -86,17 +49,23 @@ export default function App() {
     }
   });
 
-  // Parse PWA app shortcuts (?tab=, ?action=log-payment) and passwordless Tenant Portal (?token=)
+  // Shortcuts choose a view only. The server session determines access.
   const [launchIntent] = useState(() => parseLaunchIntent(window.location.search));
-  const [portalMode, setPortalMode] = useState<PortalMode>(launchIntent.portalMode);
-  const [activeTenantToken, setActiveTenantToken] = useState<string>(launchIntent.tenantToken);
+  const [portalMode, setPortalMode] = useState<PortalMode>(renter ? 'tenant' : 'owner');
+  const [activeTenantToken, setActiveTenantToken] = useState<string>(
+    renter ? 'current' : db.leases[0]?.tenant_token || '',
+  );
   const [ownerTab, setOwnerTab] = useState<OwnerTab>(launchIntent.ownerTab);
-  const [tenantTab, setTenantTab] = useState<TenantTab>(launchIntent.tenantTab);
+  const [tenantTab, setTenantTab] = useState<TenantTab>(
+    renter && new URLSearchParams(location.search).get('tab') === 'chat'
+      ? 'chat'
+      : launchIntent.tenantTab,
+  );
 
   // Modals / Bottom Sheets (drive background parallax scale when open)
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [logPaymentLeaseId, setLogPaymentLeaseId] = useState<string | null | undefined>(
-    launchIntent.openLogPayment ? null : undefined,
+    !renter && launchIntent.openLogPayment ? null : undefined,
   );
   const [noticeModalState, setNoticeModalState] = useState<{
     leaseId?: string;
@@ -104,37 +73,13 @@ export default function App() {
   } | null>(null);
 
   const [lastEngineReport, setLastEngineReport] = useState<RentEngineRunReport | null>(null);
-  const [chatByLease, setChatByLease] = useState<Record<string, ChatMessage[]>>(() =>
-    loadInitialChats(),
-  );
   const [toast, setToast] = useState<string | null>(null);
-  // The browser refused to store the latest changes, usually because its storage is full.
-  const [unsaved, setUnsaved] = useState({db: false, chat: false});
-
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((current) => (current === msg ? null : current));
     }, 3200);
   };
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
-      setUnsaved((prev) => ({...prev, db: false}));
-    } catch {
-      setUnsaved((prev) => ({...prev, db: true}));
-    }
-  }, [db]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatByLease));
-      setUnsaved((prev) => ({...prev, chat: false}));
-    } catch {
-      setUnsaved((prev) => ({...prev, chat: true}));
-    }
-  }, [chatByLease]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -157,21 +102,15 @@ export default function App() {
     dynamicMeta.setAttribute('content', themeColor);
   }, [darkMode]);
 
-  const thisMonth = todayIso().slice(0, 7);
+  const thisMonth = p.today.slice(0, 7);
   const kpis = useMemo(() => calculatePortfolioKPIs(db, thisMonth), [db, thisMonth]);
 
   const activeTenantLease = useMemo(() => {
-    return (
-      db.leases.find((l) => l.tenant_token.toLowerCase() === activeTenantToken.toLowerCase()) ??
-      db.leases[0]
-    );
+    return db.leases.find((l) => l.tenant_token && l.tenant_token === activeTenantToken);
   }, [db.leases, activeTenantToken]);
 
   const activeTenantUnit = useMemo(() => {
-    return (
-      db.properties_units.find((u) => u.unit_id === activeTenantLease?.unit_id) ??
-      db.properties_units[0]
-    );
+    return db.properties_units.find((u) => u.unit_id === activeTenantLease?.unit_id);
   }, [db.properties_units, activeTenantLease]);
 
   const selectedUnit = useMemo(
@@ -180,7 +119,7 @@ export default function App() {
   );
 
   const selectedUnitLease = useMemo(
-    () => (selectedUnit ? db.leases.find((l) => l.unit_id === selectedUnit.unit_id) ?? null : null),
+    () => (selectedUnit ? (db.leases.find((l) => l.unit_id === selectedUnit.unit_id) ?? null) : null),
     [db.leases, selectedUnit],
   );
 
@@ -243,168 +182,48 @@ export default function App() {
   }, [portalMode, ownerTab, tenantTab]);
 
   // State mutations
-  const handleLogLedgerEntry = (entry: Omit<RentLedgerEntry, 'entry_id'>) => {
-    const nextEntry: RentLedgerEntry = {
-      ...entry,
-      entry_id: `LED-${Date.now()}`,
-    };
-    setDb((prev) => ({
-      ...prev,
-      rent_ledger: [...prev.rent_ledger, nextEntry],
-    }));
-    showToast(`${entry.type} of $${entry.amount.toLocaleString()} added to the ledger.`);
+  const action = async (type: string, fields: Record<string, unknown>, message = 'Saved') => {
+    const ok = !!(await send(type, fields));
+    if (ok) showToast(message);
+    return ok;
   };
-
-  const handleToggleBlockPayments = (leaseId: string, blocked: boolean) => {
-    setDb((prev) => ({
-      ...prev,
-      leases: prev.leases.map((l) =>
-        l.lease_id === leaseId ? {...l, block_online_payments: blocked} : l,
-      ),
-    }));
-    showToast(
-      blocked
-        ? 'Online payments blocked for this lease.'
-        : 'Online payments restored for this lease.',
-    );
+  const handleLogLedgerEntry = (data: Omit<RentLedgerEntry, 'entry_id'>) =>
+    action('entry', {data, lease: data.lease_id}, 'Ledger updated');
+  const handleToggleBlockPayments = (lease: string, blocked: boolean) =>
+    action('block', {lease, blocked});
+  const handleLogNotice = (data: Omit<NoticeLogEntry, 'notice_id'>) =>
+    action('notice', {data, lease: data.lease_id}, 'Logged only. No email sent.');
+  const handleRunRentEngine = async (date: string) => {
+    const result = await send('preview', {date});
+    if (result) setLastEngineReport(result.report);
   };
-
-  const handleLogNotice = (notice: Omit<NoticeLogEntry, 'notice_id'>) => {
-    const nextNotice: NoticeLogEntry = {
-      ...notice,
-      notice_id: `NTC-${Date.now()}`,
-    };
-    setDb((prev) => ({
-      ...prev,
-      notices_log: [...prev.notices_log, nextNotice],
-    }));
-    showToast(
-      `${notice.notice_type} notice added to the log.${
-        notice.delivery_method === 'Email' ? ' The app did not send an email.' : ''
-      }`,
-    );
-  };
-
-  const handleRunRentEngine = (dateIso: string) => {
-    const {nextDb, report} = runDailyRentEngine(db, dateIso);
-    setDb(nextDb);
-    setLastEngineReport(report);
-    const totalActions =
-      report.chargesCreated + report.remindersQueued + report.lateFeesApplied;
-    showToast(
-      totalActions > 0
-        ? `Rent Engine (${dateIso}): ${report.chargesCreated} charges, ${report.remindersQueued} reminders, ${report.lateFeesApplied} late fees.`
-        : `Rent Engine (${dateIso}): All leases already up to date.`,
-    );
-  };
-
-  const handleUpdateTicketStatus = (
-    ticketId: string,
-    status: TicketStatus,
-    assignedVendor?: string,
-  ) => {
-    setDb((prev) => ({
-      ...prev,
-      maintenance_tickets: prev.maintenance_tickets.map((t) =>
-        t.ticket_id === ticketId
-          ? {...t, status, assigned_vendor: assignedVendor ?? t.assigned_vendor}
-          : t,
-      ),
-    }));
-    showToast(
-      status === 'Dispatched'
-        ? `Ticket ${ticketId} marked dispatched. Call the vendor to schedule it.`
-        : `Ticket ${ticketId} marked ${status}.`,
-    );
-  };
-
-  const handleCreateTicket = (
-    ticket: Omit<MaintenanceTicket, 'ticket_id' | 'created_at'>,
-  ): string => {
-    const ticketId = `TKT-${Math.floor(410 + Math.random() * 580)}`;
-    const nextTicket: MaintenanceTicket = {
-      ...ticket,
-      ticket_id: ticketId,
-      created_at: new Date().toISOString(),
-    };
-    setDb((prev) => ({
-      ...prev,
-      maintenance_tickets: [nextTicket, ...prev.maintenance_tickets],
-    }));
-    return ticketId;
-  };
-
-  const handleAddVendor = (vendor: Omit<Vendor, 'vendor_id'>) => {
-    setDb((prev) => ({
-      ...prev,
-      vendors: [...prev.vendors, {...vendor, vendor_id: `VND-${prev.vendors.length + 1}`}],
-    }));
-    showToast(`Added ${vendor.name} (${vendor.trade}) to vendors.`);
-  };
-
-  const handleSubmitInspection = (
-    inspection: Omit<MoveInspection, 'inspection_id' | 'submitted_at'>,
-  ) => {
-    setDb((prev) => ({
-      ...prev,
-      move_inspections: [
-        {
-          ...inspection,
-          inspection_id: `INS-${Date.now()}`,
-          submitted_at: new Date().toISOString(),
-        },
-        ...prev.move_inspections,
-      ],
-    }));
-    showToast(`${inspection.inspection_type} checklist saved.`);
-  };
-
-  const handleSubmitVacate = (
-    notice: Omit<VacateNotice, 'vacate_id' | 'submitted_at' | 'acknowledged'>,
-  ) => {
-    setDb((prev) => ({
-      ...prev,
-      vacate_notices: [
-        {
-          ...notice,
-          vacate_id: `VAC-${Date.now()}`,
-          submitted_at: new Date().toISOString(),
-          acknowledged: false,
-        },
-        ...prev.vacate_notices,
-      ],
-    }));
-    showToast('Notice to Vacate saved.');
-  };
-
+  const handleUpdateTicketStatus = (ticket: string, status: TicketStatus, vendor?: string) =>
+    action('repair', {ticket, status, vendor}, 'Status recorded. No contractor contacted.');
+  const handleAddVendor = (data: Omit<Vendor, 'vendor_id'>) => action('vendor', {data});
+  const handleSubmitInspection = (data: Omit<MoveInspection, 'inspection_id' | 'submitted_at'>) =>
+    action('inspection', {data, lease: activeTenantLease?.lease_id});
+  const handleSubmitVacate = (data: Omit<VacateNotice, 'vacate_id' | 'submitted_at' | 'acknowledged'>) =>
+    action('vacate', {data, lease: activeTenantLease?.lease_id});
   const handleSubmitApplication = (
-    application: Omit<RentalApplication, 'application_id' | 'submitted_at' | 'status'>,
-  ) => {
-    setDb((prev) => ({
-      ...prev,
-      rental_applications: [
-        {
-          ...application,
-          application_id: `APP-${Date.now()}`,
-          submitted_at: new Date().toISOString(),
-          status: 'Pending Review',
-        },
-        ...prev.rental_applications,
-      ],
-    }));
-    showToast(`Rental application received for ${application.unit_id}.`);
-  };
+    data: Omit<RentalApplication, 'application_id' | 'submitted_at' | 'status'>,
+  ) => action('application', {data, lease: activeTenantLease?.lease_id});
 
   const handleOpenTenantPortal = (token: string) => {
+    if (renter) return;
+    setTarget('');
     setActiveTenantToken(token);
     setPortalMode('tenant');
     setTenantTab('home');
     const url = new URL(window.location.href);
-    url.searchParams.set('token', token);
+    url.searchParams.delete('token');
     window.history.replaceState({}, '', url.toString());
   };
 
   const handleSwitchToOwner = () => {
+    if (renter) {
+      logout();
+      return;
+    }
     setPortalMode('owner');
     const url = new URL(window.location.href);
     url.searchParams.delete('token');
@@ -469,7 +288,7 @@ export default function App() {
               }
               className="min-h-11 text-label font-semibold whitespace-nowrap underline underline-offset-4"
             >
-              {portalMode === 'owner' ? 'Tenant view' : 'Owner view'}
+              {portalMode === 'owner' ? 'Tenant view' : renter ? 'Sign out' : 'Owner view'}
             </button>
           </div>
         </div>
@@ -498,35 +317,35 @@ export default function App() {
           <ul>
             {portalMode === 'owner'
               ? ownerNavItems.map(({key, label, badge}) => (
-                <li key={key}>
-                  <button
-                    type="button"
-                    aria-current={ownerTab === key ? 'page' : undefined}
-                    onClick={() => setOwnerTab(key)}
-                    className={sideLink(ownerTab === key)}
-                  >
-                    {label}
-                    {badge !== undefined && (
-                      <span className="money">
-                        {badge}
-                        <span className="sr-only"> open</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))
+                  <li key={key}>
+                    <button
+                      type="button"
+                      aria-current={ownerTab === key ? 'page' : undefined}
+                      onClick={() => setOwnerTab(key)}
+                      className={sideLink(ownerTab === key)}
+                    >
+                      {label}
+                      {badge !== undefined && (
+                        <span className="money">
+                          {badge}
+                          <span className="sr-only"> open</span>
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))
               : tenantNavItems.map(({key, label}) => (
-                <li key={key}>
-                  <button
-                    type="button"
-                    aria-current={tenantTab === key ? 'page' : undefined}
-                    onClick={() => setTenantTab(key)}
-                    className={sideLink(tenantTab === key)}
-                  >
-                    {label}
-                  </button>
-                </li>
-              ))}
+                  <li key={key}>
+                    <button
+                      type="button"
+                      aria-current={tenantTab === key ? 'page' : undefined}
+                      onClick={() => setTenantTab(key)}
+                      className={sideLink(tenantTab === key)}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                ))}
           </ul>
         </nav>
 
@@ -541,7 +360,7 @@ export default function App() {
             </button>
           ) : (
             <button type="button" onClick={handleSwitchToOwner} className={quietLink}>
-              Owner view
+              {renter ? 'Sign out' : 'Owner view'}
             </button>
           )}
           <button type="button" onClick={() => setDarkMode((d) => !d)} className={quietLink}>
@@ -560,15 +379,21 @@ export default function App() {
           key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
           className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col px-4 pt-6 md:px-8 md:pt-8 md:pb-12"
         >
-          {(unsaved.db || unsaved.chat) && (
-            <p
-              role="alert"
-              className="mb-6 rounded-control bg-danger p-4 text-label font-semibold text-surface"
-            >
-              This browser is out of storage. Your latest changes will be lost when you close or
-              reload the app. To free up space, reset the demo data in Records.
-            </p>
-          )}
+          <div className="mb-4 flex justify-between gap-2 text-meta text-subtext">
+            <span>
+              {!p.live
+                ? 'Local demo. Resets on server restart. No email or payments.'
+                : !renter && portalMode === 'tenant'
+                  ? 'Read-only renter preview'
+                  : ''}
+            </span>
+            {p.live && (
+              <button onClick={logout} className="underline">
+                Sign out
+              </button>
+            )}
+          </div>
+          {portalMode === 'owner' && ownerTab === 'ledger' && <Automation p={p} send={send} />}
           {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
             <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
               <span className="shrink-0 text-label text-subtext">Viewing as</span>
@@ -601,6 +426,7 @@ export default function App() {
               )}
               {ownerTab === 'ledger' && (
                 <OwnerLedgerView
+                  lead={p.lead}
                   db={db}
                   lastEngineReport={lastEngineReport}
                   onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
@@ -621,50 +447,16 @@ export default function App() {
                   db={db}
                   darkMode={darkMode}
                   onToggleDarkMode={() => setDarkMode((d) => !d)}
-                  onUpdateApplicationStatus={(appId, status) => {
-                    setDb((prev) => ({
-                      ...prev,
-                      rental_applications: prev.rental_applications.map((a) =>
-                        a.application_id === appId ? {...a, status} : a,
-                      ),
-                    }));
-                    showToast(`Application ${status}.`);
-                  }}
-                  onAcknowledgeVacate={(vacateId) => {
-                    setDb((prev) => ({
-                      ...prev,
-                      vacate_notices: prev.vacate_notices.map((v) =>
-                        v.vacate_id === vacateId ? {...v, acknowledged: true} : v,
-                      ),
-                    }));
-                    showToast('Notice to Vacate acknowledged.');
-                  }}
-                  onResetDatabase={() => {
-                    setDb(createSeedDatabase());
-                    setLastEngineReport(null);
-                    setChatByLease({});
-                    showToast('Demo data restored to the original 5 units.');
-                  }}
-                  onSyncFromGas={(remote) => {
-                    setDb((prev) => ({
-                      ...prev,
-                      properties_units: remote.properties_units?.length
-                        ? remote.properties_units
-                        : prev.properties_units,
-                      leases: remote.leases?.length ? remote.leases : prev.leases,
-                      rent_ledger: remote.rent_ledger?.length
-                        ? remote.rent_ledger
-                        : prev.rent_ledger,
-                      maintenance_tickets: remote.maintenance_tickets?.length
-                        ? remote.maintenance_tickets
-                        : prev.maintenance_tickets,
-                      vendors: remote.vendors?.length ? remote.vendors : prev.vendors,
-                      notices_log: remote.notices_log?.length
-                        ? remote.notices_log
-                        : prev.notices_log,
-                    }));
-                    showToast('Synced live Google Sheet data.');
-                  }}
+                  onUpdateApplicationStatus={(ref, status) => action('applicationStatus', {ref, status})}
+                  onAcknowledgeVacate={(ref) => action('ackVacate', {ref})}
+                  onResetDatabase={
+                    p.live
+                      ? undefined
+                      : () => {
+                          void action('reset', {});
+                        }
+                  }
+                  onSyncFromGas={() => showToast('Read-only connection verified.')}
                 />
               )}
             </>
@@ -675,38 +467,51 @@ export default function App() {
                   unit={activeTenantUnit}
                   lease={activeTenantLease}
                   ledger={db.rent_ledger}
-                  onSubmitOnlinePayment={(amount) =>
-                    handleLogLedgerEntry({
-                      lease_id: activeTenantLease.lease_id,
-                      date: todayIso(),
-                      type: 'Payment',
-                      amount,
-                      payment_method: 'Online',
-                      notes: 'Recorded in the tenant view',
-                      receipt_url: '',
-                    })
-                  }
+                  online={p.online && renter}
+                  onSubmitOnlinePayment={async () => {
+                    const data = await send('checkout', {});
+                    if (data?.url) location.assign(data.url);
+                  }}
                   onGoToAIChat={() => setTenantTab('chat')}
                   onGoToForms={() => setTenantTab('forms')}
                 />
               )}
               {tenantTab === 'chat' && (
-                <TenantAIChatView
-                  unit={activeTenantUnit}
-                  lease={activeTenantLease}
-                  vendors={db.vendors}
-                  messages={chatByLease[activeTenantLease.lease_id] ?? []}
-                  onAppendMessage={(msg) =>
-                    setChatByLease((prev) => ({
-                      ...prev,
-                      [activeTenantLease.lease_id]: [
-                        ...(prev[activeTenantLease.lease_id] ?? []),
-                        msg,
-                      ],
-                    }))
-                  }
-                  onCreateTicket={handleCreateTicket}
-                />
+                <div>
+                  {p.cases.some((c) => c.lease === activeTenantLease.lease_id) && (
+                    <label className="mb-4 block max-w-lg">
+                      Request
+                      <select
+                        className={inputClass()}
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
+                      >
+                        <option value="">New question or request</option>
+                        {p.cases
+                          .filter((c) => c.lease === activeTenantLease.lease_id)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.status} — {c.subject.slice(0, 45)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  <TenantAIChatView
+                    key={activeTenantLease.lease_id}
+                    unit={activeTenantUnit}
+                    lease={activeTenantLease}
+                    messages={chatByLease[activeTenantLease.lease_id] ?? []}
+                    onSend={async (text, photo) =>
+                      !!(await send('chat', {
+                        text,
+                        photo,
+                        lease: activeTenantLease.lease_id,
+                        ticket: target,
+                      }))
+                    }
+                  />
+                </div>
               )}
               {tenantTab === 'forms' && (
                 <TenantFormsView

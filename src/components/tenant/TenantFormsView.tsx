@@ -15,11 +15,11 @@ interface TenantFormsViewProps {
   unit: PropertyUnit;
   lease: Lease;
   vacantUnits: PropertyUnit[];
-  onSubmitInspection: (inspection: Omit<MoveInspection, 'inspection_id' | 'submitted_at'>) => void;
-  onSubmitVacate: (notice: Omit<VacateNotice, 'vacate_id' | 'submitted_at' | 'acknowledged'>) => void;
+  onSubmitInspection: (inspection: Omit<MoveInspection, 'inspection_id' | 'submitted_at'>) => Promise<boolean>;
+  onSubmitVacate: (notice: Omit<VacateNotice, 'vacate_id' | 'submitted_at' | 'acknowledged'>) => Promise<boolean>;
   onSubmitApplication: (
     application: Omit<RentalApplication, 'application_id' | 'submitted_at' | 'status'>,
-  ) => void;
+  ) => Promise<boolean>;
 }
 
 type ActiveFormTab = 'inspection' | 'vacate' | 'application';
@@ -104,19 +104,19 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     }
   };
 
-  const handleInspectionSubmit = (e: React.FormEvent) => {
+  const handleInspectionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!signature.trim()) {
       setInspectionError('Please type your full name as electronic signature.');
       return;
     }
-    onSubmitInspection({
+    if(!await onSubmitInspection({
       unit_id: unit.unit_id,
       lease_id: lease.lease_id,
       inspection_type: inspectionType,
       rooms,
       tenant_signature: signature.trim(),
-    });
+    }))return;
     setInspectionError('');
     setInspectionFeedback(
       `${inspectionType} Condition Checklist saved to the owner’s view. No message was sent.`,
@@ -125,31 +125,31 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     setSignature('');
   };
 
-  const handleVacateSubmit = (e: React.FormEvent) => {
+  const handleVacateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!moveOutDate || !forwardingAddress.trim()) {
       setVacateError('Planned move-out date and forwarding address are required.');
       setVacateShake((s) => s + 1);
       return;
     }
-    onSubmitVacate({
+    if(!await onSubmitVacate({
       unit_id: unit.unit_id,
       lease_id: lease.lease_id,
       tenant_name: lease.tenant_name,
       planned_move_out_date: moveOutDate,
       forwarding_address: forwardingAddress.trim(),
       reason: vacateReason.trim(),
-    });
+    }))return;
     setVacateError('');
     setVacateFeedback(
-      `Notice to Vacate saved for ${day(moveOutDate)}. Management was not notified, so tell them directly too.`,
+      `Notice to Vacate saved for ${day(moveOutDate)}. A request was opened for management.`,
     );
     setMoveOutDate('');
     setForwardingAddress('');
     setVacateReason('');
   };
 
-  const handleApplicationSubmit = (e: React.FormEvent) => {
+  const handleApplicationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const numericIncome = Number(appIncome);
     if (!appName.trim() || !appEmail.trim() || !Number.isFinite(numericIncome) || numericIncome <= 0) {
@@ -157,7 +157,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       setAppShake((s) => s + 1);
       return;
     }
-    onSubmitApplication({
+    if(!await onSubmitApplication({
       unit_id: appUnitId,
       applicant_name: appName.trim(),
       email: appEmail.trim(),
@@ -167,7 +167,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       desired_move_in: appMoveIn,
       document_name: appDocName,
       document_preview_url: '',
-    });
+    }))return;
     setAppError('');
     setAppFeedback(`Application for ${appUnitId} saved to the owner’s review list. No message was sent.`);
     setAppName('');

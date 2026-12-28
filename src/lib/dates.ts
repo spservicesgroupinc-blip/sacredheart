@@ -11,11 +11,11 @@ export function shiftMonth(yearMonth: string, by: number): string {
 }
 
 /** The reminder, rent and late-fee days nearest to today. */
-export function rentRunDates(today: string): {iso: string; what: string}[] {
+export function rentRunDates(today: string, lead=5): {iso: string; what: string}[] {
   const thisMonth = today.slice(0, 7);
   const rentMonth = Number(today.slice(8)) <= 15 ? thisMonth : shiftMonth(thisMonth, 1);
   return [
-    {iso: `${shiftMonth(rentMonth, -1)}-28`, what: 'reminders'},
+    {iso: new Date(Date.parse(rentMonth+'-01')-lead*86400000).toISOString().slice(0,10), what: 'reminders'},
     {iso: `${rentMonth}-01`, what: 'rent'},
     {iso: `${rentMonth}-06`, what: 'late fees'},
   ];

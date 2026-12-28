@@ -1,0 +1,410 @@
+import type {Express, Request} from 'express';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createSeedDatabase} from '../src/data/seedDatabase.ts';
+import {
+  addEntry,
+  chat,
+  emergency,
+  claim,
+  date,
+  decide,
+  defaults,
+  eligible,
+  init,
+  queue,
+  requireThat,
+  run,
+  uid,
+  type State,
+} from './engine.ts';
+import {providers} from './providers.ts';
+
+export function view(s: State, role: string) {
+  if (role === 'owner') return s;
+  const own = (x: {lease_id: string}) => x.lease_id === role;
+  const l = s.db.leases.find(own);
+  requireThat(l, 'Unknown lease');
+  const db = {
+    leases: [{...l, tenant_token: 'current'}],
+    properties_units: s.db.properties_units.filter(
+      (u) => u.unit_id === l.unit_id || u.status === 'Vacant',
+    ),
+    rent_ledger: s.db.rent_ledger.filter(own).map((e) => ({...e, notes: ''})),
+    maintenance_tickets: [],
+    notices_log: [],
+    vendors: [],
+    rental_applications: [],
+    move_inspections: [],
+    vacate_notices: [],
+  };
+  return {
+    db,
+    chats: {[role]: s.chats[role] || []},
+    cases: s.cases
+      .filter((c) => c.lease === role)
+      .map(({id, lease, subject, category, status, created, closed}) => ({
+        id,
+        lease,
+        subject,
+        category,
+        status,
+        created,
+        closed,
+      })),
+  };
+}
+export function setup(
+  app: Express,
+  ask: (text: string, summary: string, photo: string) => Promise<any>,
+) {
+  const env = process.env;
+  const live = env.PM_MODE === 'managed';
+  const file = env.PM_DATABASE;
+  if (
+    live &&
+    (!file ||
+      !path.isAbsolute(file) ||
+      path.resolve(file).startsWith(process.cwd()) ||
+      !env.PM_OWNER_KEY ||
+      env.PM_OWNER_KEY.length < 32)
+  )
+    throw Error('Set PM_DATABASE outside the project and a private PM_OWNER_KEY (32+ characters)');
+  const db = new DatabaseSync(live ? file! : ':memory:');
+  db.exec('create table if not exists portfolio (id integer primary key, data text not null)');
+  const row = db.prepare('select data from portfolio where id=1').get();
+  const s: State = row
+    ? JSON.parse(String(row.data))
+    : init(live ? JSON.parse(fs.readFileSync(env.PM_IMPORT_FILE!, 'utf8')) : createSeedDatabase());
+  requireThat(Array.isArray(s.db.leases) && Array.isArray(s.db.rent_ledger));
+  for (const table of Object.keys(createSeedDatabase()))
+    requireThat(Array.isArray(s.db[table as keyof typeof s.db]), 'Missing table: ' + table);
+  requireThat(
+    new Set(s.db.leases.map((l) => l.lease_id)).size === s.db.leases.length,
+    'Duplicate lease',
+  );
+  for (const l of s.db.leases) {
+    requireThat(
+      l.lease_id &&
+        l.lease_id !== 'owner' &&
+        Number.isInteger(l.due_day) &&
+        l.due_day >= 1 &&
+        l.due_day <= 31 &&
+        Number.isInteger(l.grace_days) &&
+        l.grace_days >= 0 &&
+        Number.isFinite(l.rent_amount) &&
+        l.rent_amount > 0 &&
+        Number.isFinite(l.late_fee_amount) &&
+        l.late_fee_amount >= 0,
+      'Check lease terms',
+    );
+  }
+  const keys = JSON.parse(live ? env.PM_TENANT_KEYS || '{}' : '{}') as Record<string, string>;
+  const all = [env.PM_OWNER_KEY, ...Object.values(keys)];
+  if (live)
+    requireThat(
+      Object.keys(keys).every((k) => s.db.leases.some((l) => l.lease_id === k)) &&
+        all.every((k) => typeof k === 'string' && k.length >= 32) &&
+        new Set(all).size === all.length &&
+        !Object.hasOwn(keys, 'owner'),
+      'Invalid access keys',
+    );
+  const write = db.prepare('insert or replace into portfolio values(1,?)');
+  let delivery = false;
+  const save = () => {
+    if (!delivery) for (const m of s.mail) if (m.status === 'Queued') m.status = 'Preview';
+    write.run(JSON.stringify(s));
+  };
+  for (const m of s.mail) if (m.status === 'Sending') m.status = 'Uncertain';
+  const provider = providers(app, s, save, live);
+  delivery = provider.delivery;
+  save();
+  const fees = live && env.PM_APPROVED_FEES === 'yes';
+  const scheduled = live && env.PM_SCHEDULE === 'yes';
+  if (live && !provider.delivery)
+    for (const m of s.mail) if (m.status === 'Queued') m.status = 'Preview';
+  if (live && provider.delivery)
+    for (const m of s.mail)
+      if (m.status === 'Queued' && !m.tries && m.at < Date.now() - 86400000) m.status = 'Review only';
+  const tick = () => {
+    if (scheduled) {
+      run(s, Date.now(), fees);
+      save();
+    }
+    void provider.flush().catch(() => console.error('Outbox requires review'));
+  };
+  setInterval(tick, 60000).unref();
+  if (scheduled) tick();
+  app.use(express.json({limit: '20mb'}));
+  const sessions = new Map<string, {role: string; expires: number}>();
+  const attempts = new Map<string, {at: number; n: number}>();
+  function role(req: Request) {
+    if (!live)
+      return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname)
+        ? 'owner'
+        : '';
+    const session = sessions.get(req.get('authorization') || '');
+    return session && session.expires > Date.now() ? session.role : '';
+  }
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.path === '/health') return next();
+    if (req.method === 'POST' && !req.is('application/json')) return void res.sendStatus(415);
+    if (req.path === '/login' && live && req.method === 'POST') {
+      const ip = req.ip || '';
+      const now = Date.now();
+      let record = attempts.get(ip);
+      if (!record || record.at + 60000 < now) attempts.set(ip, (record = {at: now, n: 0}));
+      if (++record.n > 12) return void res.sendStatus(429);
+      const key = req.body?.key;
+      const name =
+        key === env.PM_OWNER_KEY ? 'owner' : Object.entries(keys).find(([, v]) => v === key)?.[0];
+      if (!name) return void res.sendStatus(401);
+      const token = uid();
+      sessions.set(token, {role: name, expires: now + 8 * 3600000});
+      return void res.json({token});
+    }
+    const who = role(req);
+    if (!who) return void res.status(401).json({error: 'Sign in required'});
+    if (req.path === '/logout') {
+      sessions.delete(req.get('authorization') || '');
+      return void res.json({ok: true});
+    }
+    if (req.path === '/ai/triage' && live)
+      return void res.status(403).json({error: 'Use signed-in chat'});
+    if (
+      req.path === '/gas/proxy' &&
+      (who !== 'owner' || req.body?.method !== 'GET' || !live || req.body?.gasUrl !== env.PM_SHEET_URL)
+    )
+      return void res.status(403).json({error: 'Only the configured read-only Sheet is available.'});
+    next();
+  });
+  const snapshot = (who: string) => ({
+    ...view(s, who),
+    role: who,
+    live,
+    scheduled,
+    fees,
+    online: provider.online,
+    delivery: provider.delivery,
+    today: date(Date.now()),
+  });
+  app.get('/api/portfolio', (req, res) => res.json(snapshot(role(req))));
+  app.post('/api/action', async (req, res) => {
+    const who = role(req),
+      a = req.body,
+      now = Date.now();
+    try {
+      requireThat(typeof a.id === 'string' && /^[a-z0-9-]{8,80}$/i.test(a.id));
+      const key = who + ':' + a.id;
+      if (s.seen.includes(key)) return void res.json(snapshot(who));
+      const owner = who === 'owner';
+      const lease = owner ? a.lease : who;
+      const l = s.db.leases.find((l) => l.lease_id === lease);
+      if (owner && live && ['chat', 'inspection', 'vacate', 'application'].includes(a.type))
+        throw Error('This is a read-only renter preview');
+      if (a.type === 'checkout') {
+        requireThat(!owner && l);
+        return void res.json({url: await provider.checkout(lease)});
+      }
+      if (a.type === 'chat') {
+        requireThat(l && (!live || !owner));
+        requireThat(
+          typeof a.text === 'string' &&
+            a.text.length <= 3000 &&
+            (!a.photo || /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(a.photo)),
+        );
+        const unit = s.db.properties_units.find((u) => u.unit_id === l.unit_id);
+        let ai;
+        if (
+          !emergency(a.text) &&
+          !/paid|sent|balance|owe|zelle|payment|dispute|cash|check|extension|amount/i.test(a.text)
+        ) {
+          ai = await Promise.race([
+            ask(
+              a.text,
+              JSON.stringify([l.lease_summary_text, unit?.utility_notes, unit?.appliance_notes]),
+              a.photo,
+            ).catch(() => undefined),
+            new Promise((resolve) => setTimeout(resolve, 6000)),
+          ]);
+        }
+        if (s.seen.includes(key)) return void res.json(snapshot(who));
+        chat(s, l, a.text, now, a.photo, a.ticket, ai);
+      } else if (['inspection', 'vacate', 'application'].includes(a.type)) {
+        requireThat(l && (!live || !owner));
+        if (a.type === 'inspection')
+          requireThat(
+            Array.isArray(a.data.rooms) &&
+              a.data.rooms.every(
+                (r: any) =>
+                  typeof r.room === 'string' &&
+                  typeof r.notes === 'string' &&
+                  (!r.photo_data_url || /^data:image\/(jpeg|png|webp);base64,/.test(r.photo_data_url)),
+              ),
+          );
+        if (a.type === 'application')
+          requireThat(
+            s.db.properties_units.some((u) => u.status === 'Vacant' && u.unit_id === a.data.unit_id) &&
+              Number.isFinite(a.data.monthly_income),
+          );
+        const data = {
+          ...a.data,
+          lease_id: lease,
+          unit_id: l.unit_id,
+          submitted_at: new Date(now).toISOString(),
+        };
+        if (a.type === 'inspection') s.db.move_inspections.unshift({...data, inspection_id: uid()});
+        if (a.type === 'application')
+          s.db.rental_applications.unshift({
+            ...data,
+            unit_id: a.data.unit_id,
+            application_id: uid(),
+            status: 'Pending Review',
+          });
+        if (a.type === 'vacate') {
+          s.db.vacate_notices.unshift({...data, vacate_id: uid(), acknowledged: false});
+          chat(s, l, 'Move-out notice for ' + data.planned_move_out_date, now);
+        }
+      } else {
+        requireThat(owner, 'Owner access required');
+        switch (a.type) {
+          case 'entry':
+            requireThat(
+              l && ['Payment', 'Charge', 'Credit'].includes(a.data.type) && a.data.date <= date(now),
+              'Use a valid payment, charge or credit.',
+            );
+            requireThat(
+              a.data.type !== 'Payment' || !claim(s, lease),
+              'Confirm or reject the open verification ticket first.',
+            );
+            requireThat(
+              a.data.type !== 'Payment' ||
+                !Object.values(s.pending).some(
+                  (p) => p.lease === lease && !p.failed && !p.paid && p.until > now,
+                ),
+              'Online payment pending',
+            );
+            addEntry(s, {...a.data, lease_id: lease, entry_id: key}, now);
+            break;
+          case 'block':
+            requireThat(l);
+            l.block_online_payments = !!a.blocked;
+            break;
+          case 'decision':
+            decide(s, a.ticket, a.action, now, a.amount, a.method, a.reply);
+            break;
+          case 'settings':
+            requireThat(
+              Object.hasOwn(defaults, a.kind) && ['Automatic', 'Approval', 'Disabled'].includes(a.mode),
+            );
+            requireThat(
+              !['Pay or Quit', 'Eviction', 'Entry Notice'].includes(a.kind) || a.mode !== 'Automatic',
+              'Formal notices require approval.',
+            );
+            s.rules[a.kind] = a.mode;
+            for (const m of s.mail)
+              if (m.kind === a.kind && ['Queued', 'Approval'].includes(m.status)) {
+                if (a.mode === 'Disabled') m.status = 'Cancelled';
+                else if (a.mode === 'Approval') m.status = 'Approval';
+              }
+            break;
+          case 'lead':
+            requireThat(Number.isInteger(a.days) && a.days >= 1 && a.days <= 28);
+            s.lead = a.days;
+            break;
+          case 'mail': {
+            const m = s.mail.find((m) => m.id === a.message && m.status === 'Approval');
+            requireThat(m);
+            requireThat(!a.approve || eligible(s, m, now), 'Stale message. Recheck the balance.');
+            m.status = a.approve ? 'Queued' : 'Cancelled';
+            break;
+          }
+          case 'preview': {
+            const copy = structuredClone(s);
+            requireThat(/^\d{4}-\d\d-\d\d$/.test(a.date));
+            run(copy, Date.parse(a.date + 'T18:00:00Z'), fees);
+            const rows = copy.db.rent_ledger.slice(s.db.rent_ledger.length);
+            const messages = copy.mail.slice(s.mail.length);
+            return void res.json({
+              report: {
+                runDate: a.date,
+                chargesCreated: rows.filter((r) => r.type === 'Charge').length,
+                lateFeesApplied: rows.filter((r) => r.type === 'Late Fee').length,
+                remindersQueued: messages.filter((m) => ['Due', 'Upcoming', 'Overdue'].includes(m.kind))
+                  .length,
+                lateNoticesQueued: 0,
+                details: messages.map((m) => m.kind + ' ' + m.lease + ' ' + m.text),
+              },
+            });
+          }
+          case 'notice':
+            requireThat(l);
+            if (['Late', 'Pay or Quit', 'Entry Notice'].includes(a.data.notice_type))
+              requireThat(!claim(s, lease), 'Verify the payment before posting notices.');
+            s.db.notices_log.unshift({...a.data, lease_id: lease, notice_id: key});
+            break;
+          case 'dismissReview': {
+            const m = s.mail.find((m) => m.id === a.message && m.status === 'Review only');
+            requireThat(m);
+            m.status = 'Reviewed';
+            break;
+          }
+          case 'repair': {
+            const t = s.db.maintenance_tickets.find((t) => t.ticket_id === a.ticket);
+            requireThat(t && ['Dispatched', 'Resolved', 'New', 'Needs Approval'].includes(a.status));
+            const c = s.cases.find((c) => c.id === a.ticket && !c.closed);
+            if (c && a.status === 'Resolved') decide(s, c.id, 'resolve', now);
+            else if (t.status !== a.status)
+              queue(
+                s,
+                'Update',
+                t.lease_id,
+                key,
+                'Repair status recorded by management: ' + a.status + '.',
+                now,
+                t.ticket_id,
+              );
+            if (c) c.status = a.status;
+            t.status = a.status;
+            t.assigned_vendor = a.vendor ?? t.assigned_vendor;
+            break;
+          }
+          case 'vendor':
+            s.db.vendors.push({...a.data, vendor_id: uid()});
+            break;
+          case 'applicationStatus':
+            s.db.rental_applications.find((x) => x.application_id === a.ref)!.status = a.status;
+            break;
+          case 'ackVacate':
+            s.db.vacate_notices.find((x) => x.vacate_id === a.ref)!.acknowledged = true;
+            break;
+          case 'reset':
+            requireThat(!live);
+            Object.assign(s, init(createSeedDatabase()));
+            break;
+          default:
+            throw Error('Unknown action');
+        }
+      }
+      s.seen.push(key);
+      s.audit.push(
+        [new Date(now).toISOString(), who, a.type, a.action, a.ticket, a.message, a.id].join(' '),
+      );
+      save();
+      res.json(snapshot(who));
+      void provider.flush().catch(() => console.error('Email queue paused'));
+    } catch (e) {
+      res
+        .status(400)
+        .json({
+          error:
+            e instanceof Error && !(e instanceof TypeError) ? e.message : 'Could not save the request',
+        });
+    }
+  });
+  return {s, role, live, save, provider};
+}
