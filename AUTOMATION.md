@@ -37,7 +37,7 @@ Sign-in uses a private key per lease or owner. Deliver each key separately throu
 
 Keep existing records backed up. Retire the legacy job, public deployments and old email links before switching on the scheduler. Updating source code does not redeploy Apps Script. The updated script only exposes a keyed export. Its setup is for empty demo Sheets and can seed sample records. Do not run setup on an occupied portfolio.
 
-For import, configure a random PM_EXPORT_KEY of at least 32 characters in Script Properties and the server. Set PM_SHEET_URL to your own updated deployment. Set PM_IMPORT_FILE to a new private path and run `node automation/export-sheet.ts`. It refuses to overwrite a file. Review dates, balances, lease IDs, due days, contacts and inspection room arrays. Preserve all nine database arrays. Remove sample records. Managed mode loads that file once into a new database. Sheets is an import source. There is no live two-way sync. Backfill prior unpaid charges explicitly. The scheduler starts with the import date.
+For import, configure a random PM_EXPORT_KEY of at least 32 characters in Script Properties and the server. The Sacred Heart deployment is the default. Set PM_SHEET_URL to override it for another deployment. GAS_WEB_APP_URL is accepted for legacy installations. Set PM_IMPORT_FILE to a new private path and run `node automation/export-sheet.ts`. It refuses to overwrite a file. Review dates, balances, lease IDs, due days, contacts and inspection room arrays. Preserve all nine database arrays. Remove sample records. Managed mode loads that file once into a new database. Sheets is an import source. There is no live two-way sync. Backfill prior unpaid charges explicitly. The scheduler starts with the import date.
 
 ## Provider checks
 

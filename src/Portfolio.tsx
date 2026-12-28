@@ -5,6 +5,7 @@ import {buttonClass, inputClass} from './components/ui/controls';
 
 export type Portfolio = State & {
   role: string;
+  sheetUrl?: string;
   live: boolean;
   delivery: boolean;
   scheduled: boolean;
@@ -76,7 +77,7 @@ export function PortfolioRoot() {
   if (!p)
     return (
       <main className="mx-auto max-w-md space-y-5 px-5 py-16 text-body">
-        <h1 className="text-title">Keystone PM</h1>
+        <h1 className="text-title">Sacred Heart Apartments</h1>
         {login ? (
           <form
             className="space-y-4"
@@ -112,7 +113,7 @@ export function PortfolioRoot() {
           className="fixed top-2 left-1/2 z-[100] max-w-lg -translate-x-1/2 bg-danger p-4 text-surface"
           onClick={() => fail('')}
         >
-          {error} · Dismiss
+          {error} <span className="underline">Dismiss</span>
         </button>
       )}
       <App p={p} send={send} />
@@ -140,11 +141,16 @@ function Ticket({t, send, p}: {t: Case; send: Send; p: Portfolio}) {
   return (
     <details open={active === t.id || t.urgent || undefined} className="border-b border-hairline py-3">
       <summary className="cursor-pointer break-words text-label font-semibold">
-        {t.urgent ? 'Urgent · ' : ''}
-        {p.db.leases.find((l) => l.lease_id === t.lease)?.tenant_name} — {t.category} · {t.status}
+        <span>
+          {t.urgent && <strong className="text-danger">Urgent </strong>}
+          {p.db.leases.find((l) => l.lease_id === t.lease)?.tenant_name}
+          <span className="block font-normal text-subtext">
+            {t.category}, {t.status}
+          </span>
+        </span>
       </summary>
       <p className="my-2 text-meta">
-        {t.id} · {new Date(t.created).toLocaleString()}
+        {t.id}, {new Date(t.created).toLocaleString()}
       </p>
       {t.notes.map((n, i) => (
         <p className="mb-2 break-words" key={i}>
@@ -228,20 +234,26 @@ export function Automation({p, send}: {p: Portfolio; send: Send}) {
   const queue = p.mail.filter((m) => m.status === 'Approval' || m.status === 'Review only');
   const issues = p.mail.filter((m) => ['Failed', 'Uncertain'].includes(m.status));
   return (
-    <section className="mb-7 border-y border-hairline py-4">
-      <h2 className="text-section">Renter requests</h2>
-      <p className="my-2 text-label">
-        {open.length} open · {queue.length} drafts · {issues.length} delivery issues
-      </p>
-      <p className="mb-2 text-meta text-subtext">
-        {p.scheduled ? 'Scheduler on' : 'Preview only'} · {p.delivery ? 'Email enabled' : 'Email off'} ·{' '}
-        {p.online ? 'Checkout enabled' : 'Checkout off'} · {p.fees ? 'Fees enabled' : 'Fees off'}
-      </p>
+    <details
+      className="requests mb-6 border-y border-hairline"
+      open={Boolean(active || open.length || queue.length || issues.length) || undefined}
+    >
+      <summary className="font-semibold text-label">
+        <span>
+          Requests and automation
+          {open.length + queue.length + issues.length > 0 && (
+            <span className="mt-1 block text-meta font-normal text-subtext">
+              {open.length} open requests, {queue.length} drafts, {issues.length} delivery issues
+            </span>
+          )}
+        </span>
+      </summary>
       {open.map((t) => (
         <Ticket key={t.id} t={t} p={p} send={send} />
       ))}
-      <details className="py-3">
+      <details className="py-3" open={p.cases.some((c) => c.closed && c.id === active) || undefined}>
         <summary className="cursor-pointer font-semibold">Closed requests</summary>
+        {!p.cases.some((c) => c.closed) && <p className="text-meta text-subtext">No closed requests.</p>}
         {p.cases
           .filter((t) => t.closed)
           .map((t) => (
@@ -250,6 +262,7 @@ export function Automation({p, send}: {p: Portfolio; send: Send}) {
       </details>
       <details className="py-3" open={queue.length + issues.length > 0 || undefined}>
         <summary className="cursor-pointer font-semibold">Email and approvals</summary>
+        {!p.mail.length && <p className="text-meta text-subtext">No emails or drafts yet.</p>}
         {[
           ...queue,
           ...issues,
@@ -260,9 +273,11 @@ export function Automation({p, send}: {p: Portfolio; send: Send}) {
         ].map((m) => (
           <div key={m.id} className="space-y-2 border-b border-hairline py-3 text-label">
             <strong>
-              {m.kind} · {m.status}
+              {m.kind}, {m.status}
             </strong>{' '}
-            {m.recipient || m.lease} · {new Date(m.at).toLocaleString()}
+            <span className="block text-meta text-subtext">
+              {m.recipient || m.lease} {new Date(m.at).toLocaleString()}
+            </span>
             <p>{m.text}</p>
             {m.status === 'Review only' && (
               <button
@@ -290,6 +305,19 @@ export function Automation({p, send}: {p: Portfolio; send: Send}) {
       </details>
       <details className="py-3">
         <summary className="cursor-pointer font-semibold">Automation settings</summary>
+        <dl className="mt-3 grid gap-3 text-meta sm:grid-cols-4">
+          {Object.entries({
+            Scheduler: p.scheduled,
+            Email: p.delivery,
+            Checkout: p.online,
+            'Late fees': p.fees,
+          }).map(([name, enabled]) => (
+            <div key={name}>
+              <dt className="text-subtext">{name}</dt>
+              <dd className="font-medium">{enabled ? 'Enabled' : 'Off'}</dd>
+            </div>
+          ))}
+        </dl>
         <label className="mt-4 block max-w-sm">
           Days before rent is due
           <select
@@ -327,6 +355,6 @@ export function Automation({p, send}: {p: Portfolio; send: Send}) {
           ))}
         </div>
       </details>
-    </section>
+    </details>
   );
 }

@@ -11,10 +11,10 @@ const LOOKS = {
 };
 
 export const buttonClass = (look: keyof typeof LOOKS = 'primary', extra = '') =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-4 text-label font-semibold whitespace-nowrap select-none transition-transform duration-150 ease-settle active:scale-[0.97] ${LOOKS[look]} ${extra}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-label font-semibold whitespace-nowrap select-none transition-transform duration-150 ease-settle active:scale-[0.97] ${LOOKS[look]} ${extra}`;
 
 export const inputClass = (invalid = false) =>
-  `block min-h-12 w-full min-w-0 rounded-control border bg-surface px-3 py-2 text-label text-heading placeholder:text-subtext ${
+  `block min-h-11 w-full min-w-0 rounded-control border bg-surface px-3 py-2 text-label text-heading placeholder:text-subtext ${
     invalid ? 'border-danger' : 'border-control'
   }`;
 
@@ -46,20 +46,16 @@ export const Pick: React.FC<
     type="button"
     aria-pressed={active}
     {...rest}
-    className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-control px-4 text-label font-medium whitespace-nowrap ${
-      active
-        ? 'bg-primary text-on-primary'
-        : 'bg-neutral text-heading hover:bg-hairline'
-    } ${className}`}
+    className={`text-choice ${className}`}
   />
 );
 
-/** A row of Picks. It scrolls sideways on a narrow phone instead of wrapping. */
+/** Keep all choices visible on small screens. */
 export const PickRow: React.FC<{label: string; children: React.ReactNode}> = ({label, children}) => (
   <div
     role="group"
     aria-label={label}
-    className="no-bar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0"
+    className="flex flex-wrap gap-x-2 py-1"
   >
     {children}
   </div>
@@ -83,8 +79,8 @@ export const Door: React.FC<{number: string; owes?: boolean; onCard?: boolean}> 
   onCard = false,
 }) => (
   <span
-    className={`door grid h-14 min-w-16 shrink-0 place-items-center rounded-control px-2 text-title ${
-      owes ? 'bg-brand text-on-brand' : onCard ? 'bg-neutral text-heading' : 'bg-surface text-heading'
+    className={`door grid min-h-11 min-w-14 shrink-0 place-items-center rounded-control px-2 text-copy ${
+      owes ? 'bg-brand-soft text-accent' : onCard ? 'bg-neutral text-heading' : 'bg-surface text-heading'
     }`}
   >
     <span className="sr-only">Unit </span>

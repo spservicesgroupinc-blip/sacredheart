@@ -75,7 +75,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
     db.properties_units.find((u) => u.unit_id === ticket.unit_id)?.unit_number ?? ticket.unit_id;
 
   return (
-    <Page title="Repairs" subtitle="What needs you, and who to call">
+    <Page title="Repairs" subtitle="Requests and contractor details">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label="Maintenance tickets" className="min-w-0">
           <PickRow label="Show tickets">
@@ -210,7 +210,7 @@ export const OwnerMaintenanceView: React.FC<OwnerMaintenanceViewProps> = ({
                             disabled={!ticket.assigned_vendor && !chosenVendor[ticket.ticket_id]}
                             className={buttonClass('primary')}
                           >
-                            Approve and dispatch
+                            Mark dispatched
                           </button>
                         )}
                       </div>

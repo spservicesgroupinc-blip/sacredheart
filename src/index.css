@@ -1,32 +1,29 @@
-/* Hallmark · redesign: full · shape: app screen · genre: modern-minimal · theme: custom, locked by design.md (orange and black) · signature: door numbers, orange when rent is owed · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E4 S5 R4 V4 · weakest: R, the door tiles are loud, so nothing else on the screen is */
-/* Hallmark · waive 39b · each unit tile and lease row is one large tap target that opens it */
-/* Hallmark · dropped onClick={() => setShowGuide(false)}, onClick={() => setShowLeaseModal(false)}, onClick={onClose}, onClick={handleDispatchNotice}, onSubmit={handleSubmit}, 3days, 100% · the shared Sheet now owns closing and is passed to the two submit handlers, and two description lines were tightened */
 @import "tailwindcss";
+@import "@fontsource-variable/public-sans/index.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Orange means one thing: rent is owed (plus where you are in the menu). Buttons are black. */
 :root {
-  --c-canvas: #e4e2df;
+  --c-canvas: #fcfcfa;
   --c-primary: #171615;
   --c-primary-pressed: #3a3633;
   --c-on-primary: #f8f6f4;
-  --c-surface: #fbfaf9;
-  --c-neutral: #cbc7c1;
+  --c-surface: #ffffff;
+  --c-neutral: #efefeb;
   --c-heading: #171615;
   --c-body: #2f2c29;
-  --c-subtext: #57534e;
-  --c-hairline: #c2bdb7;
-  --c-control: #7a746d;
-  --c-brand: #ff6600;
+  --c-subtext: #65665e;
+  --c-hairline: #deded8;
+  --c-control: #a7a8a0;
+  --c-brand: #ff772e;
   --c-brand-pressed: #ff7d26;
-  --c-brand-soft: #ffd9c2;
+  --c-brand-soft: #ffebdf;
   --c-on-brand: #171615;
-  --c-accent: #8f3203;
+  --c-accent: #ad3f0a;
   --c-ink: #141312;
   --c-ink-raised: #2f2c2a;
   --c-on-ink: #f8f6f4;
-  --c-on-ink-muted: #b8b2ac;
+  --c-on-ink-muted: #c4c3bf;
   --c-paper: #fefefe;
   --c-paper-text: #1f1f1f;
   --c-paper-muted: #595959;
@@ -40,9 +37,11 @@
   --c-info: #1d4ed8;
   --c-info-soft: #e8effd;
   --c-scrim: rgb(20 19 18 / 0.6);
-  --f-sans: "Barlow", system-ui, sans-serif;
-  --f-big: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-sans: "Public Sans Variable", "Segoe UI", Arial, sans-serif;
+  --f-big: var(--f-sans);
+  --f-name: Georgia, "Times New Roman", serif;
   --f-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --rail: clamp(11.5rem, 17vw, 14rem);
   --nav-h: calc(3.5rem + env(safe-area-inset-bottom));
 
   /* The dark value of each color above. */
@@ -54,10 +53,10 @@
   --d-neutral: #4a4642;
   --d-heading: #f8f6f4;
   --d-body: #e6e2de;
-  --d-subtext: #b8b2ac;
+  --d-subtext: #c4c3bf;
   --d-hairline: #4a4642;
   --d-control: #978f87;
-  --d-brand: #ff6600;
+  --d-brand: #ff772e;
   --d-brand-pressed: #ff7d26;
   --d-brand-soft: #5a3014;
   --d-accent: #ff9a57;
@@ -143,16 +142,16 @@
   /* The six text sizes. Meta is for dates and labels only. */
   --text-meta: 0.875rem;
   --text-meta--line-height: 1.45;
-  --text-label: 1rem;
+  --text-label: 0.9375rem;
   --text-label--line-height: 1.5;
-  --text-copy: 1.0625rem;
+  --text-copy: 1rem;
   --text-copy--line-height: 1.5;
-  --text-section: 1.6875rem;
+  --text-section: 1.25rem;
   --text-section--line-height: 1.1;
-  --text-title: 2rem;
+  --text-title: 1.5rem;
   --text-title--line-height: 1.05;
-  --text-display: clamp(2.375rem, 5vw, 3.75rem);
-  --text-display--line-height: 1;
+  --text-display: clamp(1.75rem, 3vw, 2.125rem);
+  --text-display--line-height: 1.15;
 
   --radius-control: 4px;
   --radius-sheet: 6px;
@@ -171,14 +170,15 @@
   body {
     background: var(--c-canvas);
     color: var(--c-body);
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.5;
     caret-color: var(--c-accent);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
   h1, h2, h3 { color: var(--c-heading); font-weight: 600; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
-  h1, h2 { font-family: var(--f-big); }
+  h1, h2 { font-family: var(--f-big); letter-spacing: -.025em; }
+  h1 { font-weight: 680; }
   p { text-wrap: pretty; }
   button, a, input, select, textarea { touch-action: manipulation; }
   button, select, summary { cursor: pointer; }
@@ -194,15 +194,6 @@
 @utility door { font-family: var(--f-big); font-weight: 600; line-height: 0.85; font-variant-numeric: normal; }
 @utility pt-safe { padding-top: env(safe-area-inset-top); }
 @utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-
-/* Units in a building, side by side like doors on a landing. */
-@utility tiles {
-  display: grid;
-  gap: 0.375rem;
-  grid-template-columns: repeat(var(--phone), minmax(0, 1fr));
-  @media (min-width: 48rem) { grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); }
-}
-@utility door-number { font-size: clamp(3rem, 15vw, 5rem); @media (min-width: 48rem) { font-size: clamp(4.5rem, 8vw, 7.25rem); } }
 
 /* The screen behind a sheet steps back while the sheet is open. */
 .parallax-backdrop-active,

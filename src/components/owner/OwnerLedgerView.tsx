@@ -11,6 +11,7 @@ import {buttonClass, Door, inputClass, labelClass, Page, Pick, PickRow} from '..
 import {day, money, month} from '../ui/format';
 
 interface OwnerLedgerViewProps {
+  automation: React.ReactNode;
   db: PMDatabase;
   lastEngineReport: RentEngineRunReport | null;
   onOpenLogPayment: (leaseId?: string) => void;
@@ -23,7 +24,7 @@ interface OwnerLedgerViewProps {
 type TypeFilter = 'All' | LedgerEntryType;
 
 export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
-  db,
+  db,automation,
   lastEngineReport,
   onOpenLogPayment,
   onOpenGenerateNotice,
@@ -98,6 +99,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
         </button>
       }
     >
+      {automation}
       {lastEngineReport && (
         <div
           role="status"

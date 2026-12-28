@@ -8,6 +8,8 @@ import {day, dollars} from '../ui/format';
 
 interface OwnerSheetsAndFormsViewProps {
   db: PMDatabase;
+  gasUrl: string;
+  live: boolean;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onUpdateApplicationStatus: (appId: string, status: RentalApplication['status']) => void;
@@ -60,6 +62,8 @@ const SubHead: React.FC<{title: string; count: number}> = ({title, count}) => (
 
 export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = ({
   db,
+  gasUrl,
+  live,
   darkMode,
   onToggleDarkMode,
   onUpdateApplicationStatus,
@@ -76,7 +80,6 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
   const [copiedCode, setCopiedCode] = useState(false);
   const [downloadedCode, setDownloadedCode] = useState(false);
   const [showCodeGs, setShowCodeGs] = useState(false);
-  const [gasUrl, setGasUrl] = useState('');
   const [gasStatus, setGasStatus] = useState<{type: 'idle' | 'loading' | 'ok' | 'error'; msg: string}>({
     type: 'idle',
     msg: '',
@@ -112,7 +115,8 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
     try {
       await navigator.clipboard.writeText(codeGsText);
     } catch {
-      // ignore clipboard fallback
+      setShowCodeGs(true);
+      return;
     }
     setCopiedCode(true);
     window.setTimeout(() => setCopiedCode(false), 1800);
@@ -153,7 +157,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       if (!res.ok || !data.ok) {
         setGasStatus({
           type: 'error',
-          msg: data.error || 'Could not sync with Apps Script endpoint.',
+          msg: data.error || 'Could not verify the Sheet export.',
         });
         return;
       }
@@ -407,12 +411,12 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           <li>
             <h3 className="text-copy">1. Paste into Google Sheets</h3>
             <p className="mt-1 max-w-[65ch] text-label text-subtext">
-              Fill these in first, because they are written into the script. Then create a blank
-              Sheet named <span className="font-code text-body">PM_Database</span>, open Extensions,
-              then Apps Script, paste <span className="font-code text-body">Code.gs</span>, and
-              Save.
+              Back up your sheet first. Open Extensions, then Apps Script. Paste the code into
+              Code.gs and save it. The app server handles payments, emails and requests.
             </p>
-            <div className="mt-4 space-y-4">
+            <details className="mt-4 space-y-4">
+              <summary className="text-label underline underline-offset-4">Legacy script options</summary>
+              <p className="text-meta text-subtext">These fields do not change the app server settings.</p>
               <div>
                 <label htmlFor="gas-owner-email" className={labelClass}>
                   Owner Email (for digests &amp; approvals)
@@ -456,7 +460,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                   <option value="anthropic/claude-3.5-haiku">anthropic/claude-3.5-haiku</option>
                 </select>
               </div>
-            </div>
+            </details>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={handleCopyCodeGs} className={buttonClass('secondary')}>
                 {copiedCode ? 'Copied Code.gs' : 'Copy Code.gs'}
@@ -494,22 +498,23 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           </li>
 
           <li>
-            <h3 className="text-copy">2. Run setupKeystonePM() once</h3>
+            <h3 className="text-copy">2. Set up an empty demo sheet only</h3>
             <p className="mt-1 max-w-[65ch] text-label text-subtext">
-              Select <span className="font-code text-body">setupKeystonePM</span> and click Run. It
-              builds the tables and removes the old daily rent trigger.
+              Skip this step for an existing portfolio. On a blank sheet, running setupSacredHeart
+              creates the tables, adds sample records and removes the legacy daily rent trigger.
             </p>
           </li>
 
           <li>
             <h3 className="text-copy">3. Configure the read-only export</h3>
             <p className="mt-1 max-w-[65ch] text-label text-subtext">
-              Set <span className="font-code break-words text-body">PM_EXPORT_KEY</span> in
-              Script Properties, choose Deploy, then Web App, and paste the URL here.
+              Set the same private PM_EXPORT_KEY of at least 32 characters in Script Properties
+              and the server environment. The Sacred Heart deployment is already selected.
+              This check verifies the connection without importing records.
             </p>
             <form onSubmit={handleTestGasConnection} className="mt-4">
               <label htmlFor="gas-url-input" className={labelClass}>
-                Optional: Connect Live Apps Script Web App URL
+                Deployed Apps Script URL
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -517,17 +522,19 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                   type="url"
                   placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
                   value={gasUrl}
-                  onChange={(e) => setGasUrl(e.target.value)}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
                   className={inputClass(gasStatus.type === 'error')}
                 />
                 <button
                   type="submit"
-                  disabled={gasStatus.type === 'loading'}
+                  disabled={!live || gasStatus.type === 'loading'}
                   className={buttonClass('secondary', 'shrink-0')}
                 >
-                  {gasStatus.type === 'loading' ? 'Syncing…' : 'Check connection'}
+                  {gasStatus.type === 'loading' ? 'Checking…' : 'Check connection'}
                 </button>
               </div>
+              {!live && <p className="mt-2 text-meta text-subtext">Connection checks are available in managed mode.</p>}
               {!isLegalNote && statusNote}
             </form>
           </li>

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSeedDatabase} from '../data/seedDatabase';
@@ -112,7 +113,7 @@ test('isValidAppsScriptUrl enforces HTTPS Google Apps Script host allowlist', ()
 test('generateAppsScriptCodeGs outputs syntactically valid JS defaulting to openrouter/free with no Gemini', () => {
   const script = generateAppsScriptCodeGs({
     ownerEmail: 'owner@example.com',
-    pwaUrl: 'https://keystone-demo.pages.dev',
+    pwaUrl: 'https://sacred-heart-demo.example.com',
   });
 
   // Verify zero syntax errors in generated Apps Script
@@ -123,11 +124,11 @@ test('generateAppsScriptCodeGs outputs syntactically valid JS defaulting to open
   assert.equal(script.toLowerCase().includes('gemini'), false);
 
   // The server is the only scheduler
-  assert.ok(script.includes('function setupKeystonePM()'));
+  assert.ok(script.includes('function setupSacredHeart()'));
   assert.ok(!script.includes("ScriptApp.newTrigger('runDailyRentEngine')"));
   assert.ok(script.includes('PM_EXPORT_KEY'));
   assert.ok(script.includes('seedStarterDataIfEmpty_'));
-  assert.ok(script.includes('Keystone PM Storage'));
+  assert.ok(script.includes('Sacred Heart Apartments Storage'));
 
   // Verify automated emailing & PDF attachment workflow
   assert.ok(script.includes('function runDailyRentEngine('));
@@ -139,7 +140,7 @@ test('generateAppsScriptCodeGs outputs syntactically valid JS defaulting to open
 
   // Verify configured options are embedded
   assert.ok(script.includes('owner@example.com'));
-  assert.ok(script.includes('https://keystone-demo.pages.dev'));
+  assert.ok(script.includes('https://sacred-heart-demo.example.com'));
 });
 
 test('parseTriageJsonResponse handles plain JSON, markdown code fences, and invalid enum clamping', () => {
@@ -189,3 +190,9 @@ test('parseLaunchIntent routes PWA app shortcuts and tenant portal magic links a
   assert.equal(tenantLink.tenantTab, 'chat');
 });
 
+
+test('Sacred Heart download matches the standalone Google Sheets export', () => {
+  const script = readFileSync(new URL('../../apps-script/Code.gs', import.meta.url), 'utf8');
+  const normalize = (text: string) => text.replaceAll('\r\n', '\n').trim();
+  assert.equal(normalize(generateAppsScriptCodeGs()), normalize(script));
+});

@@ -4,7 +4,6 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
-import {isValidAppsScriptUrl} from './src/lib/pmEngine.ts';
 import {OPENROUTER_FREE_MODEL, parseTriageJsonResponse} from './src/lib/aiTriageParser.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,7 +63,7 @@ async function callOpenRouter(
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': referer,
-      'X-Title': 'Keystone PM',
+      'X-Title': 'Sacred Heart Apartments',
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(35000),
@@ -184,7 +183,7 @@ async function startServer() {
             .join('\n')
         : '';
 
-      const systemInstruction = `You are Keystone PM's AI Maintenance Triage & Lease Assistant for a residential owner-operator landlord.
+      const systemInstruction = `You are Sacred Heart Apartments's AI Maintenance Triage & Lease Assistant for a residential owner-operator landlord.
 
 PROPERTY & UNIT CONTEXT:
 - Property: ${String(unit?.property_name ?? 'Residential Property').slice(0, 120)} — Unit ${String(unit?.unit_number ?? '').slice(0, 40)}
@@ -273,40 +272,6 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
     }
   });
 
-  // Safe Google Apps Script Bridge proxy (strictly allowlisted to script.google.com)
-  app.post('/api/gas/proxy', async (req, res) => {
-    try {
-      const {gasUrl, method = 'GET', payload} = req.body ?? {};
-      if (typeof gasUrl !== 'string' || !isValidAppsScriptUrl(gasUrl)) {
-        res.status(400).json({
-          error: 'Invalid Apps Script URL. Must be an HTTPS URL on script.google.com.',
-        });
-        return;
-      }
-
-      if(!process.env.PM_EXPORT_KEY)return void res.status(503).json({error:'Sheet export key missing'});
-      const upstreamRes = await fetch(gasUrl.trim(), {
-        method:'POST',
-        headers: {'Content-Type': 'application/json'},
-        body:JSON.stringify({action:'getDashboard',key:process.env.PM_EXPORT_KEY}),
-        redirect: 'follow',
-      });
-
-      const text = await upstreamRes.text();
-      try {
-        const parsed = JSON.parse(text);
-        res.status(upstreamRes.status).json({ok:parsed.ok===true});
-      } catch {
-        res.status(502).json({
-          error: 'Apps Script endpoint did not return valid JSON. Verify Web App access is set to "Anyone".',
-        });
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect to Apps Script endpoint.';
-      res.status(502).json({error: msg});
-    }
-  });
-
   if (!IS_PRODUCTION) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
@@ -327,7 +292,7 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
   }
 
   app.listen(PORT, process.env.PM_MODE==='managed'&&process.env.PM_BIND==='0.0.0.0'?'0.0.0.0':'127.0.0.1', () => {
-    console.log(`Keystone PM server running on http://127.0.0.1:${PORT} (AI: OpenRouter ${getOpenRouterConfig().model})`);
+    console.log(`Sacred Heart Apartments server running on http://127.0.0.1:${PORT} (AI: OpenRouter ${getOpenRouterConfig().model})`);
   });
 }
 

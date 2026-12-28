@@ -1,6 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#141414" />
-  <path d="M128 242L256 132L384 242V376C384 384.837 376.837 392 368 392H144C135.163 392 128 384.837 128 376V242Z" stroke="#FF6600" stroke-width="28" stroke-linejoin="round" />
-  <path d="M214 392V284C214 275.163 221.163 268 230 268H282C290.837 268 298 275.163 298 284V392" stroke="#FF6600" stroke-width="26" stroke-linejoin="round" />
-  <circle cx="256" cy="212" r="20" fill="#FF6600" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Sacred Heart Apartments">
+  <rect width="512" height="512" fill="#141312"/>
+  <text x="250" y="343" fill="#fcfcfa" text-anchor="middle" font-family="Georgia,serif" font-size="256" letter-spacing="-12">SH</text>
 </svg>

@@ -158,7 +158,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
                 <p className="mt-1 text-label text-paper-muted">{doc.subtitle}</p>
               </div>
               <div className="text-label text-paper-muted sm:text-right">
-                <p>Keystone Property Management</p>
+                <p>Sacred Heart Apartments</p>
                 <p>{day(doc.dateFormatted)}</p>
               </div>
             </div>

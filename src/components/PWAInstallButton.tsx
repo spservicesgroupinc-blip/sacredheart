@@ -46,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       : platform === 'android'
         ? [
             <>
-              Tap the Chrome or Edge menu (<strong>⋮</strong>) in the upper-right corner.
+              Tap the Chrome or Edge menu in the upper-right corner.
             </>,
             <>
               Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).
@@ -55,8 +55,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         : [
             <>
               In Chrome or Edge, click the <strong>Install</strong> icon on the right side of the
-              address bar. You can also open the <strong>⋮</strong> menu, then{' '}
-              <strong>Cast, save, and share</strong>, then <strong>Install Keystone PM</strong>.
+              address bar. You can also open the browser menu, then{' '}
+              <strong>Cast, save, and share</strong>, then <strong>Install Sacred Heart Apartments</strong>.
             </>,
             <>
               In Safari on a Mac, open the <strong>File</strong> menu and choose{' '}
@@ -74,7 +74,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         className={
           compact
             ? buttonClass('secondary')
-            : `min-h-11 text-left text-label text-on-ink-muted hover:text-on-ink ${fullWidth ? 'w-full' : ''}`
+            : `min-h-11 text-left text-meta text-on-ink-muted hover:text-on-ink ${fullWidth ? 'w-full' : ''}`
         }
       >
         {buttonLabel}
@@ -82,7 +82,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {showGuide && (
         <Sheet
-          title="Install Keystone PM"
+          title="Install Sacred Heart Apartments"
           subtitle={
             platform === 'desktop'
               ? 'Opens in its own window'

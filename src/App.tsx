@@ -178,7 +178,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
 
   // Smoothly return viewport to top when switching views
   useEffect(() => {
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    window.scrollTo({top: 0, behavior: 'instant'});
   }, [portalMode, ownerTab, tenantTab]);
 
   // State mutations
@@ -232,7 +232,11 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
 
   const ownerNavItems: {key: OwnerTab; label: string; badge?: number}[] = [
     {key: 'overview', label: 'Units'},
-    {key: 'ledger', label: 'Ledger'},
+    {
+      key: 'ledger',
+      label: 'Ledger',
+      badge: p.cases.filter((t) => !t.closed && t.category !== 'Repair').length || undefined,
+    },
     {
       key: 'maintenance',
       label: 'Repairs',
@@ -247,15 +251,9 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
     {key: 'forms', label: 'Forms'},
   ];
 
-  const sideLink = (active: boolean) =>
-    `flex min-h-12 w-full items-center justify-between px-6 text-left font-big text-section font-semibold ${
-      active ? 'bg-brand text-on-brand' : 'text-on-ink-muted hover:bg-ink-raised hover:text-on-ink'
-    }`;
-  const tabLink = (active: boolean) =>
-    `min-h-14 border-t-4 text-label -outline-offset-4 ${
-      active ? 'border-brand font-semibold text-on-ink' : 'border-ink text-on-ink-muted'
-    }`;
-  const quietLink = 'min-h-11 w-full text-left text-label text-on-ink-muted hover:text-on-ink';
+  const sideLink = (active: boolean) => 'rail-link' + (active ? ' current' : '');
+  const tabLink = (active: boolean) => 'mobile-link' + (active ? ' current' : '');
+  const quietLink = 'min-h-11 w-full text-left text-meta text-on-ink-muted hover:text-on-ink';
   const tenantOptions = db.leases.map((l) => {
     const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
     return (
@@ -268,14 +266,16 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-body">
       <header className="on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
-        <div className="flex h-14 items-center justify-between gap-3 px-4">
-          <span className="truncate font-big text-section font-semibold">Keystone PM</span>
-          <div className="flex shrink-0 items-center gap-4">
+        <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2">
+          <span className="wordmark">
+            Sacred Heart <span>Apartments</span>
+          </span>
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-11 text-label text-on-ink-muted"
+              className="min-h-11 text-meta text-on-ink-muted"
             >
               {darkMode ? 'Light' : 'Dark'}
             </button>
@@ -286,7 +286,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
                   ? handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')
                   : handleSwitchToOwner()
               }
-              className="min-h-11 text-label font-semibold whitespace-nowrap underline underline-offset-4"
+              className="min-h-11 text-meta font-semibold whitespace-nowrap"
             >
               {portalMode === 'owner' ? 'Tenant view' : renter ? 'Sign out' : 'Owner view'}
             </button>
@@ -294,10 +294,12 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
         </div>
       </header>
 
-      <aside className="on-ink no-print fixed inset-y-0 left-0 z-20 hidden w-56 flex-col overflow-y-auto bg-ink py-6 text-on-ink md:flex">
-        <p className="px-6 font-big text-title font-semibold">Keystone PM</p>
+      <aside className="on-ink no-print rail fixed inset-y-0 left-0 z-20 hidden w-56 flex-col overflow-y-auto bg-ink py-6 text-on-ink md:flex">
+        <p className="wordmark px-6">
+          Sacred Heart <span>Apartments</span>
+        </p>
 
-        {portalMode === 'tenant' && (
+        {portalMode === 'tenant' && !renter && (
           <div className="mt-6 px-6">
             <label htmlFor="desktop-tenant-switcher" className="mb-1 block text-label text-on-ink-muted">
               Viewing as
@@ -313,7 +315,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
           </div>
         )}
 
-        <nav aria-label="Primary navigation" className="mt-8 flex-1">
+        <nav aria-label="Primary navigation" className="mt-10 flex-1">
           <ul>
             {portalMode === 'owner'
               ? ownerNavItems.map(({key, label, badge}) => (
@@ -349,7 +351,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
           </ul>
         </nav>
 
-        <div className="mt-8 px-6">
+        <div className="rail-foot mt-8 px-6">
           {portalMode === 'owner' ? (
             <button
               type="button"
@@ -367,34 +369,47 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
             {darkMode ? 'Light appearance' : 'Dark appearance'}
           </button>
           <PWAInstallButton fullWidth />
+          {p.live && !renter && (
+            <button className={quietLink} onClick={logout}>
+              Sign out
+            </button>
+          )}
+          {!p.live && (
+            <p className="demo-info">
+              Local demo
+              <br />
+              Data resets on restart. Email and payments are off.
+            </p>
+          )}
         </div>
       </aside>
 
       <main
-        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-56 ${
+        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-[var(--rail)] ${
           hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
         }`}
       >
         <div
           key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
-          className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col px-4 pt-6 md:px-8 md:pt-8 md:pb-12"
+          className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col page-space px-4 pt-6 md:pb-12"
         >
-          <div className="mb-4 flex justify-between gap-2 text-meta text-subtext">
-            <span>
-              {!p.live
-                ? 'Local demo. Resets on server restart. No email or payments.'
-                : !renter && portalMode === 'tenant'
-                  ? 'Read-only renter preview'
-                  : ''}
-            </span>
-            {p.live && (
+          {!p.live && (
+            <p className="mb-3 text-meta text-subtext md:hidden">
+              Local demo. Email and payments are off.
+            </p>
+          )}
+          {p.live && !renter && (
+            <div className="mb-3 flex items-center justify-between text-meta text-subtext md:hidden">
+              <span>{portalMode === 'tenant' ? 'Read-only tenant preview' : 'Owner account'}</span>
               <button onClick={logout} className="underline">
                 Sign out
               </button>
-            )}
-          </div>
-          {portalMode === 'owner' && ownerTab === 'ledger' && <Automation p={p} send={send} />}
-          {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
+            </div>
+          )}
+          {p.live && !renter && portalMode === 'tenant' && (
+            <p className="mb-4 hidden text-meta text-subtext md:block">Read-only tenant preview</p>
+          )}
+          {portalMode === 'tenant' && !renter && activeTenantLease && activeTenantUnit && (
             <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
               <span className="shrink-0 text-label text-subtext">Viewing as</span>
               <select
@@ -412,6 +427,8 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
             <>
               {ownerTab === 'overview' && (
                 <OwnerOverview
+                  today={p.today}
+                  onOpenRepairs={() => setOwnerTab('maintenance')}
                   db={db}
                   kpis={kpis}
                   onSelectUnit={(unit: PropertyUnit) => setSelectedUnitId(unit.unit_id)}
@@ -421,11 +438,11 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
                     setOwnerTab('ledger');
                     handleRunRentEngine(todayIso());
                   }}
-                  onOpenTenantPortal={handleOpenTenantPortal}
                 />
               )}
               {ownerTab === 'ledger' && (
                 <OwnerLedgerView
+                  automation={<Automation p={p} send={send} />}
                   lead={p.lead}
                   db={db}
                   lastEngineReport={lastEngineReport}
@@ -444,6 +461,8 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
               )}
               {ownerTab === 'sheets' && (
                 <OwnerSheetsAndFormsView
+                  gasUrl={p.sheetUrl || ''}
+                  live={p.live}
                   db={db}
                   darkMode={darkMode}
                   onToggleDarkMode={() => setDarkMode((d) => !d)}

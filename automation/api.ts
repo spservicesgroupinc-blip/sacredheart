@@ -21,6 +21,7 @@ import {
   type State,
 } from './engine.ts';
 import {providers} from './providers.ts';
+import {sheetUrl, readSheetExport} from './sheet.ts';
 
 export function view(s: State, role: string) {
   if (role === 'owner') return s;
@@ -175,15 +176,27 @@ export function setup(
     }
     if (req.path === '/ai/triage' && live)
       return void res.status(403).json({error: 'Use signed-in chat'});
-    if (
-      req.path === '/gas/proxy' &&
-      (who !== 'owner' || req.body?.method !== 'GET' || !live || req.body?.gasUrl !== env.PM_SHEET_URL)
-    )
-      return void res.status(403).json({error: 'Only the configured read-only Sheet is available.'});
     next();
+  });
+  const deployment = sheetUrl(env);
+  app.post('/api/gas/proxy', async (req, res) => {
+    if (role(req) !== 'owner' || (req.body?.gasUrl && req.body.gasUrl !== deployment)) {
+      return void res.status(403).json({error: 'Only the configured owner export is available.'});
+    }
+    if (!live) return void res.status(403).json({error: 'Sheet exports are off in demo mode.'});
+    if (!env.PM_EXPORT_KEY || env.PM_EXPORT_KEY.length < 32) {
+      return void res.status(503).json({error: 'Configure PM_EXPORT_KEY on the server and in Script Properties.'});
+    }
+    try {
+      await readSheetExport(deployment, env.PM_EXPORT_KEY);
+      res.json({ok:true});
+    } catch {
+      res.status(502).json({error: 'Check the Apps Script deployment and matching export key.'});
+    }
   });
   const snapshot = (who: string) => ({
     ...view(s, who),
+    ...(who === 'owner' ? {sheetUrl: deployment} : {}),
     role: who,
     live,
     scheduled,

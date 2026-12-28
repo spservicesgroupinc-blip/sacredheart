@@ -1,13 +1,6 @@
 /**
  * ============================================================================
- * KEYSTONE PM — TURNKEY GOOGLE APPS SCRIPT BACKEND (Code.gs)
- * ============================================================================
- * Zero-Cost Architecture:
- *   - Database: Google Sheets ("PM_Database" — 9 structured tabs)
- *   - Storage:  Google Drive (Notices PDF, Maintenance Photos, Inspections)
- *   - Email:    Gmail / MailApp (Rent Due, Reminders, Late Notices w/ PDF,
- *               Pay or Quit, Renewal, Payment Receipts, Vendor Dispatch)
- *   - AI Layer: OpenRouter API (openrouter/free) via PropertiesService
+ * Sacred Heart Apartments | Google Sheets export (Code.gs)
  *
  * Managed mode uses this script for authenticated exports only.
  * Configure PM_EXPORT_KEY in Script Properties. Retire old deployments
@@ -18,7 +11,7 @@
 const DEFAULT_CONFIG = {
   OPENROUTER_MODEL: 'openrouter/free',
   OWNER_EMAIL: '',
-  PWA_URL: 'https://your-keystone-pwa.pages.dev',
+  PWA_URL: 'https://example.com',
 };
 
 const TABS = {
@@ -139,9 +132,9 @@ const SCHEMAS = {
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Keystone PM')
-    .addItem('1. Run Full Setup (Tabs, Drive & 8 AM Trigger)', 'setupKeystonePM')
-    .addItem('2. Run Daily Rent & Email Engine Now', 'runDailyRentEngine')
+    .createMenu('Sacred Heart Apartments')
+    .addItem('1. Set up tables and storage', 'setupSacredHeart')
+    .addItem('2. Run legacy rent job (only if enabled)', 'runDailyRentEngine')
     .addItem('3. Send Test Owner Digest Email', 'sendTestOwnerEmail')
     .addToUi();
 }
@@ -150,7 +143,10 @@ function onOpen() {
  * Idempotent one-click bootstrapper. Safe to run multiple times without
  * deleting existing landlord records or creating duplicate triggers.
  */
-function setupKeystonePM() {
+// Keep existing spreadsheet shortcuts working.
+function setupKeystonePM() { return setupSacredHeart(); }
+
+function setupSacredHeart() {
   const props = PropertiesService.getScriptProperties();
 
   // 1. Bind to active Spreadsheet (or create PM_Database if standalone)
@@ -191,7 +187,8 @@ function setupKeystonePM() {
   seedStarterDataIfEmpty_(ss);
 
   // 4. Create Google Drive folder structure (idempotent)
-  const rootFolder = getOrCreateFolder_(DriveApp.getRootFolder(), 'Keystone PM Storage');
+  const legacyStorage = DriveApp.getRootFolder().getFoldersByName('Keystone PM Storage');
+  const rootFolder = legacyStorage.hasNext() ? legacyStorage.next() : getOrCreateFolder_(DriveApp.getRootFolder(), 'Sacred Heart Apartments Storage');
   const noticesFolder = getOrCreateFolder_(rootFolder, 'Notices_PDF');
   const photosFolder = getOrCreateFolder_(rootFolder, 'Maintenance_Photos');
   const formsFolder = getOrCreateFolder_(rootFolder, 'Inspections_And_Applications');
@@ -229,7 +226,7 @@ function setupKeystonePM() {
       ScriptApp.deleteTrigger(trigger);
     }
   });
-  Logger.log('Keystone PM setup complete! Sheet: ' + ss.getUrl());
+  Logger.log('Sacred Heart Apartments setup complete! Sheet: ' + ss.getUrl());
   return {
     ok: true,
     spreadsheetUrl: ss.getUrl(),
@@ -364,7 +361,7 @@ function getSpreadsheet_() {
   if (active) return active;
   const cfg = getConfig_();
   if (!cfg.SPREADSHEET_ID) {
-    throw new Error('SPREADSHEET_ID missing. Run setupKeystonePM() once first.');
+    throw new Error('SPREADSHEET_ID missing. Run setupSacredHeart() once first.');
   }
   return SpreadsheetApp.openById(cfg.SPREADSHEET_ID);
 }
@@ -499,7 +496,7 @@ function createNoticePdf_(noticeType, unit, lease, balance, dateIso) {
     '<!doctype html><html><head><meta charset="utf-8"></head>' +
     '<body style="font-family:Helvetica,Arial,sans-serif;padding:40px;color:#0F172A;">' +
     '<div style="border-bottom:2px solid #0F766E;padding-bottom:16px;margin-bottom:24px;display:flex;justify-content:space-between;">' +
-    '<div><div style="font-size:11px;font-weight:bold;letter-spacing:1.2px;color:#0F766E;">KEYSTONE PROPERTY MANAGEMENT</div>' +
+    '<div><div style="font-size:14px;font-weight:bold;color:#141312;">Sacred Heart Apartments</div>' +
     '<h1 style="margin:6px 0 4px 0;font-size:22px;">' + escapeHtml_(tpl.title) + '</h1>' +
     '<div style="font-size:13px;color:#64748B;">' + escapeHtml_(tpl.subtitle) + '</div></div>' +
     '<div style="text-align:right;font-size:12px;color:#475569;">Date: ' + escapeHtml_(dateIso) + '<br/>Unit ' + escapeHtml_(unit.unit_number) + '</div>' +
@@ -510,7 +507,7 @@ function createNoticePdf_(noticeType, unit, lease, balance, dateIso) {
     '</table>' +
     paragraphsHtml +
     '<div style="margin-top:40px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:11px;color:#64748B;">' +
-    'Generated automatically by Keystone PM · Lease ' + escapeHtml_(lease.lease_id) + ' · Unit ' + escapeHtml_(unit.unit_id) +
+    'Sacred Heart Apartments, lease ' + escapeHtml_(lease.lease_id) + ', unit ' + escapeHtml_(unit.unit_id) +
     '</div></body></html>';
 
   const safeType = String(noticeType).replace(/[^a-zA-Z0-9]+/g, '_');
@@ -550,7 +547,7 @@ function sendNoticeEmail_(noticeType, unit, lease, balance, dateIso, deliveryMet
     const htmlBody =
       '<div style="font-family:sans-serif;max-width:580px;color:#0F172A;line-height:1.6;">' +
       '<h2 style="color:#0F766E;margin-bottom:6px;">' + escapeHtml_(pdf.title) + '</h2>' +
-      '<p style="font-size:13px;color:#64748B;margin-top:0;">' + escapeHtml_(unit.property_name) + ' · Unit ' + escapeHtml_(unit.unit_number) + ' · Balance Due: <strong>' + escapeHtml_(formatMoney_(balance)) + '</strong></p>' +
+      '<p style="font-size:13px;color:#64748B;margin-top:0;">' + escapeHtml_(unit.property_name) + ', unit ' + escapeHtml_(unit.unit_number) + ' · Balance Due: <strong>' + escapeHtml_(formatMoney_(balance)) + '</strong></p>' +
       pdf.paragraphs.map((p) => '<p>' + escapeHtml_(p) + '</p>').join('') +
       '<p style="margin-top:20px;"><a href="' + portalLink + '" style="display:inline-block;background:#0F766E;color:#FFFFFF;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">Open Tenant Portal</a></p>' +
       '<p style="font-size:12px;color:#64748B;margin-top:24px;">An official PDF copy is attached to this email for your records.</p>' +
@@ -773,7 +770,7 @@ function runDailyRentEngine(overrideDateIso) {
   if (report.details.length > 0 && cfg.OWNER_EMAIL) {
     MailApp.sendEmail({
       to: cfg.OWNER_EMAIL,
-      subject: 'Keystone PM Daily Rent Engine Report (' + dateIso + ')',
+      subject: 'Sacred Heart Apartments Daily Rent Engine Report (' + dateIso + ')',
       htmlBody:
         '<div style="font-family:sans-serif;max-width:560px;line-height:1.6;color:#0F172A;">' +
         '<h2 style="color:#0F766E;">Daily Rent & Email Engine Summary</h2>' +
@@ -791,8 +788,8 @@ function sendTestOwnerEmail() {
   const cfg = getConfig_();
   MailApp.sendEmail({
     to: cfg.OWNER_EMAIL,
-    subject: 'Keystone PM — Email Delivery Verified',
-    body: 'Your Keystone PM Google Apps Script automated emailing engine is connected and ready.',
+    subject: 'Sacred Heart Apartments — Email Delivery Verified',
+    body: 'Your Sacred Heart Apartments Google Apps Script automated emailing engine is connected and ready.',
   });
 }
 
@@ -883,7 +880,7 @@ function legacyPost_(e) {
           const remaining = calculateLeaseBalance_(lease.lease_id, ledger);
           MailApp.sendEmail({
             to: lease.tenant_email,
-            subject: 'Payment Receipt (' + formatMoney_(amount) + ') — Keystone PM',
+            subject: 'Payment Receipt (' + formatMoney_(amount) + ') — Sacred Heart Apartments',
             body:
               'Hi ' + lease.tenant_name + ',\n\n' +
               'We received your ' + method + ' payment of ' + formatMoney_(amount) + ' on ' + (body.date || todayIso) + '.\n' +
@@ -1129,7 +1126,7 @@ function handleOpenRouterTriage_(ss, payload) {
       headers: {
         Authorization: 'Bearer ' + cfg.OPENROUTER_API_KEY,
         'HTTP-Referer': cfg.PWA_URL,
-        'X-Title': 'Keystone PM PWA',
+        'X-Title': 'Sacred Heart Apartments PWA',
       },
       payload: JSON.stringify(reqBody),
     });

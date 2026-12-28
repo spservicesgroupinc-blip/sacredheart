@@ -55,20 +55,13 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
         <div className="grid gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
           <div className="min-w-0 space-y-10">
             <section aria-labelledby="balance-heading">
-              <div
-                className={`flex flex-wrap items-end justify-between gap-x-8 gap-y-6 rounded-control p-4 md:p-6 ${
-                  balance > 0 ? 'bg-brand text-on-brand' : 'bg-surface text-heading'
-                }`}
-              >
-                <span aria-hidden="true" className="door door-number">
-                  {unit.unit_number}
-                </span>
+              <div className="border-y border-hairline py-5">
                 <div className="min-w-0">
                   <h2 id="balance-heading" className="text-section text-current">
-                    {balance > 0 ? 'You owe' : 'You are paid up'}
+                    {balance > 0 ? 'Balance due' : balance<0?'Account credit':'Paid in full'}
                   </h2>
-                  <p className="money display-tight text-display font-semibold">
-                    {money(Math.max(0, balance))}
+                  <p className={`money mt-1 text-display font-semibold ${balance>0?'text-accent':'text-heading'}`}>
+                    {money(Math.abs(balance))}
                   </p>
                   <p className="mt-1 text-label">
                     Rent is {dollars(lease.rent_amount)}, due on day {lease.due_day} of each month.
@@ -103,16 +96,7 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
                 <p className="mt-3 text-label text-subtext">
                   {online?'Payments post after provider confirmation.':'Use chat to report an external payment for verification.'}
                 </p>
-              ) : (
-                <p
-                  role="status"
-                  className="mt-4 flex items-start gap-2 text-label font-medium text-success"
-                >
-                  <span>
-                    Your account is paid in full. Thank you!
-                  </span>
-                </p>
-              )}
+              ) : null}
             </section>
 
             <section aria-labelledby="history-heading">

@@ -1,3 +1,4 @@
+import {sheetUrl} from './sheet.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSeedDatabase} from '../src/data/seedDatabase.ts';
@@ -137,4 +138,14 @@ test('settlement beats delayed failures and cumulative refunds post only once', 
   send('charge.refunded', 'd', refund);
   send('charge.refunded', 'e', refund);
   assert.equal(balance(s, id), 100);
+});
+
+test('Sheet export uses the shared deployment and only accepts Apps Script overrides', () => {
+  const deployment = sheetUrl({});
+  assert.ok(deployment.startsWith('https://script.google.com/macros/s/'));
+  assert.ok(deployment.endsWith('/exec'));
+  const override = 'https://script.google.com/macros/s/test-override/exec';
+  assert.equal(sheetUrl({PM_SHEET_URL: override, GAS_WEB_APP_URL: deployment}), override);
+  assert.equal(sheetUrl({PM_SHEET_URL: ' ', GAS_WEB_APP_URL: override}), override);
+  assert.throws(() => sheetUrl({PM_SHEET_URL: 'https://example.org/exec'}));
 });

@@ -92,7 +92,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({unit, lease, 
                     type="button"
                     disabled={loading}
                     onClick={() => sendMessage(q)}
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-control bg-surface px-4 text-label font-medium whitespace-nowrap text-heading hover:bg-neutral"
+                    className="min-h-11 w-full border-b border-hairline text-left text-label font-medium text-heading hover:bg-neutral"
                   >
                     {q}
                   </button>
@@ -206,7 +206,7 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({unit, lease, 
               name="message"
               autoComplete="off"
               aria-label="Message management"
-              placeholder="Message management"
+              placeholder="Message"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               className={`${inputClass()} flex-1`}
