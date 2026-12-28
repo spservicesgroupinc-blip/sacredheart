@@ -1,4 +1,4 @@
-import {
+import type {
   Lease,
   MaintenanceTicket,
   NoticeLogEntry,
@@ -370,6 +370,7 @@ export function isValidAppsScriptUrl(rawUrl: string): boolean {
   }
 }
 
-export {generateAppsScriptCodeGs} from './appsScriptTemplate';
+// Node runs this file directly in production, so the extension is required.
+export {generateAppsScriptCodeGs} from './appsScriptTemplate.ts';
 export type {AppsScriptConfigOptions} from './appsScriptTemplate';
 

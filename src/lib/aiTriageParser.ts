@@ -1,4 +1,4 @@
-import {AITriageResult, VendorTrade} from '../types/pm';
+import type {AITriageResult, VendorTrade} from '../types/pm';
 
 export const OPENROUTER_FREE_MODEL = 'openrouter/free';
 

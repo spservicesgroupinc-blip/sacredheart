@@ -7,6 +7,7 @@ import {
   RoomCondition,
   VacateNotice,
 } from '../../types/pm';
+import {compressImageFile} from '../../lib/compressImage';
 import {buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
 import {day, dollars} from '../ui/format';
 
@@ -64,6 +65,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   const [signature, setSignature] = useState(lease.tenant_name);
   const [inspectionFeedback, setInspectionFeedback] = useState('');
   const [inspectionError, setInspectionError] = useState('');
+  const [photosLoading, setPhotosLoading] = useState(0);
 
   // 2. Notice to Vacate state
   const [moveOutDate, setMoveOutDate] = useState('');
@@ -86,17 +88,20 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   const [appFeedback, setAppFeedback] = useState('');
   const [appShake, setAppShake] = useState(0);
 
-  const handleRoomPhoto = (roomIndex: number, file?: File) => {
+  const handleRoomPhoto = async (roomIndex: number, file?: File) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+    setInspectionError('');
+    setPhotosLoading((n) => n + 1);
+    try {
+      const {dataUrl} = await compressImageFile(file, 800, 0.7);
       setRooms((prev) =>
-        prev.map((r, idx) =>
-          idx === roomIndex ? {...r, photo_data_url: String(reader.result)} : r,
-        ),
+        prev.map((r, idx) => (idx === roomIndex ? {...r, photo_data_url: dataUrl} : r)),
       );
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setInspectionError(err instanceof Error ? err.message : 'This photo could not be added.');
+    } finally {
+      setPhotosLoading((n) => n - 1);
+    }
   };
 
   const handleInspectionSubmit = (e: React.FormEvent) => {
@@ -291,8 +296,12 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
               </div>
 
               <FormMessage error={inspectionError} feedback={inspectionFeedback} />
-              <button type="submit" className={buttonClass('primary', 'w-full')}>
-                Submit {inspectionType} Checklist
+              <button
+                type="submit"
+                disabled={photosLoading > 0}
+                className={buttonClass('primary', 'w-full')}
+              >
+                {photosLoading > 0 ? 'Adding photo…' : `Submit ${inspectionType} checklist`}
               </button>
             </div>
           </form>

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {isValidAppsScriptUrl} from './src/lib/pmEngine.ts';
@@ -9,6 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+// `npm start` passes --production, which also works on Windows where NODE_ENV=... does not.
+const IS_PRODUCTION = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_LENGTH = 8 * 1024 * 1024; // ~6MB image cap
@@ -294,7 +297,7 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!IS_PRODUCTION) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {middlewareMode: true},
@@ -303,6 +306,10 @@ Return ONLY a valid JSON object matching this exact schema (no markdown fences, 
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    if (!fs.existsSync(path.join(distPath, 'index.html'))) {
+      console.error('The app has not been built yet. Run "npm run build", then "npm start".');
+      process.exit(1);
+    }
     app.use(express.static(distPath));
     app.get('/{*splat}', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

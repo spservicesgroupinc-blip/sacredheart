@@ -107,6 +107,8 @@ export default function App() {
     loadInitialChats(),
   );
   const [toast, setToast] = useState<string | null>(null);
+  // The browser refused to store the latest changes, usually because its storage is full.
+  const [unsaved, setUnsaved] = useState({db: false, chat: false});
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -118,16 +120,18 @@ export default function App() {
   useEffect(() => {
     try {
       window.localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+      setUnsaved((prev) => ({...prev, db: false}));
     } catch {
-      // ignore quota limits
+      setUnsaved((prev) => ({...prev, db: true}));
     }
   }, [db]);
 
   useEffect(() => {
     try {
       window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatByLease));
+      setUnsaved((prev) => ({...prev, chat: false}));
     } catch {
-      // ignore quota limits
+      setUnsaved((prev) => ({...prev, chat: true}));
     }
   }, [chatByLease]);
 
@@ -550,6 +554,15 @@ export default function App() {
           key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
           className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col px-4 pt-6 md:px-8 md:pt-8 md:pb-12"
         >
+          {(unsaved.db || unsaved.chat) && (
+            <p
+              role="alert"
+              className="mb-6 rounded-control bg-danger p-4 text-label font-semibold text-surface"
+            >
+              This browser is out of storage. Your latest changes will be lost when you close or
+              reload the app. To free up space, reset the demo data in Records.
+            </p>
+          )}
           {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
             <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
               <span className="shrink-0 text-label text-subtext">Viewing as</span>
