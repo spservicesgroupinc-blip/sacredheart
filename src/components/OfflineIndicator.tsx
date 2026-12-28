@@ -10,7 +10,7 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="no-print fixed bottom-36 left-4 z-30 flex items-center gap-2 rounded-control border border-warning bg-warning-soft px-4 py-3 text-label font-medium text-warning md:right-6 md:bottom-6 md:left-auto"
+      className="no-print fixed inset-x-0 bottom-(--nav-h) z-30 flex items-center gap-2 border-t border-danger/30 bg-danger-soft px-4 py-3 text-label font-medium text-danger md:bottom-0"
     >
       <span>You’re offline. Reconnect before sending messages or recording payments.</span>
     </div>

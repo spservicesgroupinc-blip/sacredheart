@@ -105,7 +105,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
       onClose={onClose}
     >
       {(close) => (
-        <div className="space-y-6 pt-4">
+        <div className="space-y-6 pt-2">
           {!readOnlyNotice && (
             <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -150,42 +150,44 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
             </div>
           )}
 
-          {/* The printable page. It stays paper-white in both appearances. */}
-          <article className="-mx-4 space-y-6 border-y border-paper-line bg-paper px-4 py-6 text-paper-text sm:-mx-6 sm:px-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h3 className="text-title text-paper-text">{doc.title}</h3>
-                <p className="mt-1 text-label text-paper-muted">{doc.subtitle}</p>
+          {/* The printable page in a panel frame. It stays paper-white in both appearances. */}
+          <div className="overflow-hidden rounded-card border border-rule print:border-0">
+            <article className="space-y-6 border-y border-paper-line bg-paper px-4 py-6 text-paper-text sm:px-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="text-title text-paper-text">{doc.title}</h3>
+                  <p className="mt-1 text-label text-paper-muted">{doc.subtitle}</p>
+                </div>
+                <div className="text-label text-paper-muted sm:text-right">
+                  <p>Sacred Heart Apartments</p>
+                  <p>{day(doc.dateFormatted)}</p>
+                </div>
               </div>
-              <div className="text-label text-paper-muted sm:text-right">
-                <p>Sacred Heart Apartments</p>
-                <p>{day(doc.dateFormatted)}</p>
-              </div>
-            </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-4 border-y border-paper-line py-4">
-              <div className="min-w-0 text-label">
-                <p className="font-semibold">{doc.tenantName}</p>
-                <p className="text-paper-muted">Unit {doc.unitNumber}</p>
-                <p className="text-paper-muted">{doc.propertyAddress}</p>
+              <div className="flex flex-wrap items-end justify-between gap-4 border-y border-paper-line py-4">
+                <div className="min-w-0 text-label">
+                  <p className="font-semibold">{doc.tenantName}</p>
+                  <p className="text-paper-muted">Unit {doc.unitNumber}</p>
+                  <p className="text-paper-muted">{doc.propertyAddress}</p>
+                </div>
+                <div className="sm:text-right">
+                  <p className="text-label text-paper-muted">Ledger Balance Due</p>
+                  <p className="money text-title font-semibold">{money(doc.balanceDue)}</p>
+                </div>
               </div>
-              <div className="sm:text-right">
-                <p className="text-label text-paper-muted">Ledger Balance Due</p>
-                <p className="money text-title font-semibold">{money(doc.balanceDue)}</p>
+
+              <div className="max-w-[65ch] space-y-4 text-label">
+                {doc.bodyParagraphs.map((paragraph, idx) => (
+                  <p key={idx}>{paragraph}</p>
+                ))}
               </div>
-            </div>
 
-            <div className="max-w-[65ch] space-y-4 text-label">
-              {doc.bodyParagraphs.map((paragraph, idx) => (
-                <p key={idx}>{paragraph}</p>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-paper-line pt-4 text-meta text-paper-muted">
-              <span>{doc.footerNote}</span>
-              <span>Signature on File</span>
-            </div>
-          </article>
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-paper-line pt-4 text-meta text-paper-muted">
+                <span>{doc.footerNote}</span>
+                <span>Signature on File</span>
+              </div>
+            </article>
+          </div>
 
           {!readOnlyNotice && (
             <div className="no-print space-y-4">
@@ -217,7 +219,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
                   type="button"
                   disabled={sentSuccess}
                   onClick={() => handleDispatchNotice(close)}
-                  className={buttonClass()}
+                  className={buttonClass('primary')}
                 >
                   {sentSuccess
                     ? 'Added to the log'

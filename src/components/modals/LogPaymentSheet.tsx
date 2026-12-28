@@ -91,6 +91,14 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
     else close();
   };
 
+  // The tenant's standing as a chip: red while money is owed, green once it is settled.
+  const balanceChip =
+    selectedBalance > 0
+      ? {cls: 'chip chip-late', label: 'Owes'}
+      : selectedBalance < 0
+        ? {cls: 'chip chip-good', label: 'Credit'}
+        : {cls: 'chip chip-good', label: 'Paid up'};
+
   return (
     <Sheet
       title="Record a payment"
@@ -99,140 +107,149 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       onClose={onClose}
     >
       {(close) => (
-        <form onSubmit={(e) => handleSubmit(e, close)} className="space-y-6 pt-4">
-          <div>
-            <label htmlFor="payment-lease-select" className={labelClass}>
-              Tenant
-            </label>
-            <select
-              id="payment-lease-select"
-              value={leaseId}
-              onChange={(e) => handleLeaseChange(e.target.value)}
-              className={inputClass()}
-            >
-              {leases.map((lease) => {
-                const unit = units.find((u) => u.unit_id === lease.unit_id);
-                const bal = calculateLeaseBalance(lease.lease_id, ledger);
-                return (
-                  <option key={lease.lease_id} value={lease.lease_id}>
-                    Unit {unit?.unit_number ?? lease.unit_id}, {lease.tenant_name} (
-                    {bal > 0 ? `owes ${money(bal)}` : 'paid up'})
-                  </option>
-                );
-              })}
-            </select>
-            <dl>
-              <Line label={selectedBalance < 0 ? 'Credit now' : 'Owes now'}>
-                {money(Math.abs(selectedBalance))}
-              </Line>
-            </dl>
-          </div>
-
-          {features.manualCharges && (
-          <div role="group" aria-labelledby="entry-type-label">
-            <span id="entry-type-label" className={labelClass}>
-              Type
-            </span>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {ENTRY_TYPES.map((t) => (
-                <Pick key={t} active={entryType === t} onClick={() => setEntryType(t)}>
-                  {t}
-                </Pick>
-              ))}
-            </div>
-          </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4">
-            <div key={shakeKey} className={error ? 'animate-gentle-shake' : ''}>
-              <label htmlFor="payment-amount-input" className={labelClass}>
-                Amount received
+        <form onSubmit={(e) => handleSubmit(e, close)} className="pt-1">
+          <div className="divide-y divide-rule">
+            <div className="py-4">
+              <label htmlFor="payment-lease-select" className={labelClass}>
+                Tenant
               </label>
-              <input
-                id="payment-amount-input"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={amount}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? 'payment-error' : undefined}
-                onChange={(e) => {
-                  setAmount(e.target.value);
-                  if (error) setError('');
-                }}
-                className={`${inputClass(Boolean(error))} money`}
-              />
-              {error && (
-                <p id="payment-error" role="alert" className="mt-1 text-meta font-medium text-danger">
-                  {error}
-                </p>
-              )}
-              {selectedBalance > 0 && entryType === 'Payment' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAmount(String(selectedBalance));
-                    setError('');
-                  }}
-                  className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium text-heading underline underline-offset-4"
+              <select
+                id="payment-lease-select"
+                value={leaseId}
+                onChange={(e) => handleLeaseChange(e.target.value)}
+                className={inputClass()}
+              >
+                {leases.map((lease) => {
+                  const unit = units.find((u) => u.unit_id === lease.unit_id);
+                  const bal = calculateLeaseBalance(lease.lease_id, ledger);
+                  return (
+                    <option key={lease.lease_id} value={lease.lease_id}>
+                      Unit {unit?.unit_number ?? lease.unit_id}, {lease.tenant_name} (
+                      {bal > 0 ? `owes ${money(bal)}` : 'paid up'})
+                    </option>
+                  );
+                })}
+              </select>
+              <dl>
+                <Line
+                  label={
+                    <span className="flex items-center gap-2">
+                      <span className={balanceChip.cls}>{balanceChip.label}</span>
+                      {selectedBalance < 0 ? 'Credit now' : 'Owes now'}
+                    </span>
+                  }
                 >
-                  Fill ${selectedBalance.toLocaleString()}
-                </button>
-              )}
+                  {money(Math.abs(selectedBalance))}
+                </Line>
+              </dl>
             </div>
 
-            <div>
-              <label htmlFor="payment-date-input" className={labelClass}>
-                Date
+            {features.manualCharges && (
+            <div role="group" aria-labelledby="entry-type-label" className="py-4">
+              <span id="entry-type-label" className={labelClass}>
+                Type
+              </span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {ENTRY_TYPES.map((t) => (
+                  <Pick key={t} active={entryType === t} onClick={() => setEntryType(t)}>
+                    {t}
+                  </Pick>
+                ))}
+              </div>
+            </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-6 py-4 sm:grid-cols-2 sm:gap-4">
+              <div key={shakeKey} className={error ? 'animate-gentle-shake' : ''}>
+                <label htmlFor="payment-amount-input" className={labelClass}>
+                  Amount received
+                </label>
+                <input
+                  id="payment-amount-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={amount}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? 'payment-error' : undefined}
+                  onChange={(e) => {
+                    setAmount(e.target.value);
+                    if (error) setError('');
+                  }}
+                  className={`${inputClass(Boolean(error))} money`}
+                />
+                {error && (
+                  <p id="payment-error" role="alert" className="mt-1 text-meta font-medium text-danger">
+                    {error}
+                  </p>
+                )}
+                {selectedBalance > 0 && entryType === 'Payment' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAmount(String(selectedBalance));
+                      setError('');
+                    }}
+                    className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium text-accent underline-offset-4 hover:underline"
+                  >
+                    Fill ${selectedBalance.toLocaleString()}
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="payment-date-input" className={labelClass}>
+                  Date
+                </label>
+                <input
+                  id="payment-date-input"
+                  type="date"
+                  max={today}
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+            </div>
+
+            {(entryType === 'Payment' || entryType === 'Credit') && (
+              <div role="group" aria-labelledby="payment-method-label" className="py-4">
+                <span id="payment-method-label" className={labelClass}>
+                  How did they pay?
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {METHODS.map((m) => (
+                    <Pick key={m} active={method === m} onClick={() => setMethod(m)}>
+                      {m}
+                    </Pick>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pb-1 pt-4">
+              <label htmlFor="payment-notes-input" className={labelClass}>
+                Note for your records (optional)
               </label>
               <input
-                id="payment-date-input"
-                type="date"
-                max={today}
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                id="payment-notes-input"
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
                 className={inputClass()}
               />
             </div>
           </div>
 
-          {(entryType === 'Payment' || entryType === 'Credit') && (
-            <div role="group" aria-labelledby="payment-method-label">
-              <span id="payment-method-label" className={labelClass}>
-                How did they pay?
-              </span>
-              <div className="grid grid-cols-3 gap-2">
-                {METHODS.map((m) => (
-                  <Pick key={m} active={method === m} onClick={() => setMethod(m)}>
-                    {m}
-                  </Pick>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="payment-notes-input" className={labelClass}>
-              Note for your records (optional)
-            </label>
-            <input
-              id="payment-notes-input"
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={inputClass()}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 pb-2 pt-4">
             <button type="button" onClick={close} className={buttonClass('secondary')}>
               Cancel
             </button>
-            <button type="submit" disabled={saving} className={buttonClass('primary', 'min-h-12')}>
-              {saving ? 'Recording…' : 'Record payment'}
+            <button type="submit" disabled={saving} className={buttonClass('primary')}>
+              {saving ? 'Recording…' : 'Record a payment'}
             </button>
           </div>
         </form>

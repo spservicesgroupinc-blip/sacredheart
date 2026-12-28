@@ -3,7 +3,7 @@ import {PMDatabase, RentalApplication} from '../../types/pm';
 import {exportTableToCSV, generateAppsScriptCodeGs, isValidAppsScriptUrl} from '../../lib/pmEngine';
 import {PWAInstallButton} from '../PWAInstallButton';
 import {SwipeToConfirm} from '../SwipeToConfirm';
-import {Badge, buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
 import {day, dollars} from '../ui/format';
 
 interface OwnerSheetsAndFormsViewProps {
@@ -35,27 +35,29 @@ const SHEET_TABS: {key: SheetTabKey; label: string}[] = [
   {key: 'notices_log', label: 'Notices_Log'},
 ];
 
-const listClass = 'mt-2 border-t border-hairline';
-const emptyClass = 'mt-2 border-t border-hairline py-4 text-label text-subtext';
+const listClass = 'mt-2 divide-y divide-rule';
+const emptyClass = 'mt-2 text-label text-subtext';
 
-/** A settings row: what it is on the left, the controls on the right. */
+/** A settings panel: what it is on the left, the controls on the right. */
 const Section: React.FC<{title: string; description: string; children: React.ReactNode}> = ({
   title,
   description,
   children,
 }) => (
-  <section className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t border-hairline py-8 xl:grid-cols-[16rem_minmax(0,1fr)]">
-    <div className="min-w-0">
-      <h2 className="text-section">{title}</h2>
-      <p className="mt-1 max-w-[65ch] text-label text-subtext">{description}</p>
+  <section className="panel p-4 md:p-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <h2 className="text-copy font-semibold text-heading">{title}</h2>
+        <p className="mt-1 max-w-[65ch] text-label text-subtext">{description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
     </div>
-    <div className="min-w-0">{children}</div>
   </section>
 );
 
 const SubHead: React.FC<{title: string; count: number}> = ({title, count}) => (
   <div className="flex items-baseline justify-between gap-4">
-    <h3 className="text-copy">{title}</h3>
+    <h3 className="text-copy font-semibold text-heading">{title}</h3>
     <span className="money text-label text-subtext">{count}</span>
   </div>
 );
@@ -193,6 +195,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
 
   return (
     <Page title="Records" subtitle="Tenant forms, your data and app setup">
+      <div className="space-y-4 pb-8">
       <Section
         title="Tenant forms"
         description="What tenants and applicants have filled in."
@@ -205,7 +208,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             ) : (
               <ul className={listClass}>
                 {db.rental_applications.map((app) => (
-                  <li key={app.application_id} className="border-b border-hairline py-4">
+                  <li key={app.application_id} className="py-4">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <p className="text-label font-semibold text-heading">
@@ -229,11 +232,13 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                             : 'No document'}
                         </p>
                       </div>
-                      <Badge
-                        tone={app.status === 'Pending Review' ? 'waiting' : 'neutral'}
+                      <span
+                        className={`chip shrink-0 ${
+                          app.status === 'Approved' ? 'chip-good' : app.status === 'Pending Review' ? 'chip-part' : ''
+                        }`}
                       >
                         {app.status}
-                      </Badge>
+                      </span>
                     </div>
                     {app.status === 'Pending Review' && (
                       <div className="mt-3 flex gap-2">
@@ -270,7 +275,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                   return (
                     <li
                       key={ins.inspection_id}
-                      className="flex items-start justify-between gap-4 border-b border-hairline py-4"
+                      className="flex items-start justify-between gap-4 py-4"
                     >
                       <div className="min-w-0">
                         <p className="text-label font-semibold text-heading">
@@ -300,7 +305,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                 {db.vacate_notices.map((vn) => (
                   <li
                     key={vn.vacate_id}
-                    className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-4"
+                    className="flex flex-wrap items-center justify-between gap-3 py-4"
                   >
                     <div className="min-w-0">
                       <p className="text-label font-semibold text-heading">
@@ -312,7 +317,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                       <p className="text-meta text-subtext">{vn.reason || 'No reason given'}</p>
                     </div>
                     {vn.acknowledged ? (
-                      <Badge tone="neutral">Acknowledged</Badge>
+                      <span className="chip shrink-0">Acknowledged</span>
                     ) : (
                       <button
                         type="button"
@@ -330,10 +335,10 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
         </div>
       </Section>
 
-      <section className="border-t border-hairline py-8">
+      <section className="panel p-4 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-section">Your data</h2>
+            <h2 className="text-copy font-semibold text-heading">Your data</h2>
             <p className="mt-1 text-label text-subtext">
               These tables match the 6 main tabs in your Google Sheet.
             </p>
@@ -361,16 +366,16 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
           role="region"
           aria-label="Table contents"
           tabIndex={0}
-          className="mt-4 overflow-x-auto rounded-control bg-surface px-4"
+          className="mt-4 overflow-x-auto rounded-card"
         >
-          <table className="w-full border-collapse text-left font-code text-meta">
+          <table className="w-full border-collapse text-left text-meta">
             <thead>
               <tr>
                 {columns.slice(0, 7).map((col, i) => (
                   <th
                     key={col}
                     scope="col"
-                    className={`border-b border-hairline py-3 pr-6 font-medium whitespace-nowrap text-heading ${
+                    className={`border-b border-rule py-2 pr-6 font-medium whitespace-nowrap text-subtext ${
                       i === 0 ? 'sticky left-0 bg-surface' : ''
                     }`}
                   >
@@ -379,7 +384,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline">
+            <tbody className="divide-y divide-rule">
               {activeRows.map((row, idx) => (
                 <tr key={idx}>
                   {columns.slice(0, 7).map((col, i) => {
@@ -387,7 +392,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
                     return (
                       <td
                         key={col}
-                        className={`max-w-56 truncate py-3 pr-6 text-body ${
+                        className={`max-w-56 truncate py-2.5 pr-6 text-body ${
                           i === 0 ? 'sticky left-0 bg-surface' : ''
                         }`}
                         title={String(val ?? '')}
@@ -542,7 +547,7 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
       </Section>
 
       <Section title="This device" description="These apply to this device only.">
-        <div className="divide-y divide-hairline">
+        <div className="divide-y divide-rule">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
             <p className="text-label font-medium text-heading">
               {darkMode ? 'Dark appearance' : 'Light appearance'}
@@ -566,19 +571,22 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
         </div>
       </Section>
 
-      {onResetDatabase&&      <Section
-        title="Start over"
-        description="Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged entries."
-      >
-        <SwipeToConfirm
-          label="Swipe to reset demo data"
-          confirmedLabel="Demo data restored"
-          variant="destructive"
-          onConfirm={onResetDatabase}
-        />
-      </Section>}
+      {onResetDatabase && (
+        <Section
+          title="Start over"
+          description="Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged entries."
+        >
+          <SwipeToConfirm
+            label="Swipe to reset demo data"
+            confirmedLabel="Demo data restored"
+            variant="destructive"
+            onConfirm={onResetDatabase}
+          />
+        </Section>
+      )}
+      </div>
 
-      <div className="border-t border-hairline py-4">
+      <div className="border-t border-rule py-4">
         <div className="flex flex-wrap gap-x-6 text-label">
           <a
             href="#privacy"

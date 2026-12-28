@@ -104,7 +104,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="mb-8 rounded-control bg-surface p-4 md:p-6"
+          className="panel mb-4 p-4 md:p-6"
         >
           <p className="text-copy font-semibold text-heading">
             Preview: {day(lastEngineReport.runDate)}
@@ -121,7 +121,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-6">
         <section aria-label="Rent ledger" className="min-w-0">
           <div className="flex flex-col gap-3">
             <PickRow label="Show entry types">
@@ -142,21 +142,21 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
           </div>
 
           {filteredLedger.length === 0 ? (
-            <div role="status" className="mt-6 border-t border-hairline py-8">
+            <div role="status" className="panel mt-4 p-4">
               <span className="text-label text-subtext">No ledger entries match your search.</span>
             </div>
           ) : (
             months.map((group) => (
-              <div key={group.label} className="mt-6">
-                <h2 className="mb-2 text-section">{group.label}</h2>
-                <ul className="border-t border-hairline">
+              <div key={group.label} className="panel mt-4 overflow-hidden">
+                <h2 className="border-b border-rule px-4 py-3 text-label font-semibold text-heading">{group.label}</h2>
+                <ul className="divide-y divide-rule">
                   {group.rows.map((entry) => {
                     const meta = leaseMap.get(entry.lease_id);
                     const isCredit = entry.type === 'Payment' || entry.type === 'Credit';
                     return (
                       <li
                         key={entry.entry_id}
-                        className="flex items-start gap-4 border-b border-hairline py-3"
+                        className="flex items-start gap-3 px-4 py-3"
                       >
                         {meta && <Door number={meta.unitNumber} owes={meta.owes} />}
                         <div className="min-w-0 flex-1">
@@ -171,7 +171,7 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
                         </div>
                         <div className="shrink-0 text-right">
                           <p
-                            className="money text-copy font-semibold text-heading"
+                            className="money text-label font-semibold text-heading"
                           >
                             {isCredit ? '−' : ''}
                             {money(entry.amount)}
@@ -187,9 +187,9 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
           )}
         </section>
 
-        <aside aria-label="Rent engine and notices" className="min-w-0 space-y-10">
-          <section>
-            <h2 className="text-section">Preview rent</h2>
+        <aside aria-label="Rent engine and notices" className="min-w-0 space-y-4">
+          <section className="panel p-4 md:p-6">
+            <h2 className="text-copy font-semibold text-heading">Preview rent</h2>
             <p className="mt-2 text-label text-subtext">
               Check the schedule without posting charges or sending email. Dates follow each lease.
             </p>
@@ -223,51 +223,55 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
             </button>
           </section>
 
-          <section>
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-section">Notices ({db.notices_log.length})</h2>
+          <section className="panel">
+            <div className="flex items-center justify-between gap-4 border-b border-rule px-4 py-3">
+              <h2 className="text-label font-semibold text-heading">Notices ({db.notices_log.length})</h2>
               <button
                 type="button"
                 onClick={() => onOpenGenerateNotice()}
-                className={buttonClass('ghost', '-mr-4')}
+                className={buttonClass('ghost', '-mr-2')}
               >
                 New notice
               </button>
             </div>
-            <ul className="mt-1 border-t border-hairline">
-              {db.notices_log
-                .slice()
-                .reverse()
-                .map((notice) => {
-                  const meta = leaseMap.get(notice.lease_id);
-                  return (
-                    <li
-                      key={notice.notice_id}
-                      className="flex items-center justify-between gap-4 border-b border-hairline py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-label font-semibold text-heading">
-                          {notice.notice_type} notice
-                        </p>
-                        <p className="text-meta text-body">
-                          {meta ? `${meta.tenantName}, Unit ${meta.unitNumber}` : notice.lease_id}
-                        </p>
-                        <p className="text-meta text-subtext">
-                          {day(notice.date_sent)}, {notice.delivery_method === 'Email' ? 'email' : 'door'},{' '}
-                          {notice.status.toLowerCase()}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onPreviewNotice(notice)}
-                        className={buttonClass('secondary', 'shrink-0')}
+            {db.notices_log.length === 0 ? (
+              <p className="px-4 py-3 text-label text-subtext">No notices yet.</p>
+            ) : (
+              <ul className="divide-y divide-rule">
+                {db.notices_log
+                  .slice()
+                  .reverse()
+                  .map((notice) => {
+                    const meta = leaseMap.get(notice.lease_id);
+                    return (
+                      <li
+                        key={notice.notice_id}
+                        className="flex items-center justify-between gap-4 px-4 py-3"
                       >
-                        View PDF
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
+                        <div className="min-w-0">
+                          <p className="text-label font-semibold text-heading">
+                            {notice.notice_type} notice
+                          </p>
+                          <p className="text-meta text-body">
+                            {meta ? `${meta.tenantName}, Unit ${meta.unitNumber}` : notice.lease_id}
+                          </p>
+                          <p className="text-meta text-subtext">
+                            {day(notice.date_sent)}, {notice.delivery_method === 'Email' ? 'email' : 'door'},{' '}
+                            {notice.status.toLowerCase()}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onPreviewNotice(notice)}
+                          className={buttonClass('secondary', 'shrink-0')}
+                        >
+                          View PDF
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
           </section>
         </aside>
       </div>

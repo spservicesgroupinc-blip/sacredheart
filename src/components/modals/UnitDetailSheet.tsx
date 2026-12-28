@@ -37,6 +37,14 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
     : [];
 
   const balance = lease ? calculateLeaseBalance(lease.lease_id, ledger) : 0;
+  // The tenant's standing as a chip: red while rent is owed, green once it is settled.
+  const standing = !lease
+    ? {cls: 'chip', label: 'Vacant'}
+    : balance > 0
+      ? {cls: 'chip chip-late', label: 'Owes rent'}
+      : balance < 0
+        ? {cls: 'chip chip-good', label: 'Has a credit'}
+        : {cls: 'chip chip-good', label: 'Paid up'};
   return (
     <Sheet
       title={`Unit ${unit.unit_number}, ${lease ? lease.tenant_name : 'Vacant'}`}
@@ -51,18 +59,14 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
       onClose={onClose}
     >
       {() => (
-        <div className="space-y-8 pt-4">
-          <div>
-            <p className="text-label text-subtext">
-              {lease ? 'Balance' : 'Monthly rent'}
-            </p>
-            <p className="money display-tight text-display font-semibold text-heading">
+        <div className="divide-y divide-rule pt-1">
+          <section className="pb-5 pt-3">
+            <p className="text-meta text-subtext">{lease ? 'Balance' : 'Monthly rent'}</p>
+            <p className="money mt-1 text-display font-bold tracking-[-0.02em] text-heading">
               {money(lease ? Math.abs(balance) : unit.monthly_rent)}
             </p>
-            <p
-              className="text-label font-semibold text-heading"
-            >
-              {!lease ? 'Vacant' : balance > 0 ? 'Owes rent' : balance < 0 ? 'Has a credit' : 'Paid up'}
+            <p className="mt-2">
+              <span className={standing.cls}>{standing.label}</span>
             </p>
 
             {lease && (
@@ -83,7 +87,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                     Write notice
                   </button>}
                 </div>
-                <dl className="mt-4 divide-y divide-hairline border-y border-hairline">
+                <dl className="mt-4 divide-y divide-rule">
                   <Line label="Monthly rent">{dollars(lease.rent_amount)}</Line>
                   <Line label="Due">Day {lease.due_day} of the month</Line>
                   <Line label="Late fee">
@@ -92,7 +96,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                   <Line label="Lease starts">{day(lease.start_date)}</Line>
                   <Line label="Lease ends">{day(lease.end_date)}</Line>
                   <Line label="Phone">
-                    <a className="underline underline-offset-4" href={`tel:${lease.tenant_phone.replace(/[^\d+]/g, '')}`}>
+                    <a className="inline-flex min-h-11 items-center px-1 underline underline-offset-4" href={`tel:${lease.tenant_phone.replace(/[^\d+]/g, '')}`}>
                       {lease.tenant_phone}
                     </a>
                   </Line>
@@ -102,13 +106,13 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                 </dl>
               </>
             )}
-          </div>
+          </section>
 
           {lease && (
             <>
-              <section>
-                <h3 className="text-copy">Payments and charges</h3>
-                <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+              <section className="py-5">
+                <h3 className="text-label font-semibold text-heading">Payments and charges</h3>
+                <ul className="mt-1 divide-y divide-rule">
                   {unitLedger.map((row) => {
                     const isCredit = row.type === 'Payment' || row.type === 'Credit';
                     return (
@@ -135,20 +139,22 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
               </section>
 
               {onOpenTenantView && (
-                <button
-                  type="button"
-                  onClick={() => onOpenTenantView(lease.lease_id)}
-                  className={buttonClass('secondary', 'w-full')}
-                >
-                  See the app as {lease.tenant_name}
-                </button>
+                <section className="py-5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenTenantView(lease.lease_id)}
+                    className={buttonClass('secondary', 'w-full')}
+                  >
+                    See the app as {lease.tenant_name}
+                  </button>
+                </section>
               )}
 
-              {features.pauseControl && <section>
-                <h3 className="text-copy">
+              {features.pauseControl && <section className="py-5">
+                <h3 className="text-label font-semibold text-heading">
                   Online payments
                 </h3>
-                <p className="mt-1 mb-4 text-label text-subtext">
+                <p className="mb-3 mt-1 text-label text-subtext">
                   {lease.block_online_payments
                     ? 'Online payments are blocked for this tenant. This protects Pay or Quit and eviction proceedings from accidental partial payments.'
                     : 'Online payments are active. Block them during a formal eviction or Pay or Quit, so a partial payment cannot be made.'}
@@ -173,23 +179,23 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
             </>
           )}
 
-          <section>
-            <h3 className="text-copy">About this unit</h3>
-            <dl className="mt-2 space-y-4 text-label">
-              <div>
+          <section className="pb-2 pt-5">
+            <h3 className="text-label font-semibold text-heading">About this unit</h3>
+            <dl className="mt-1 divide-y divide-rule text-label">
+              <div className="py-3 first:pt-1">
                 <dt className="font-medium text-heading">Water shutoff</dt>
                 <dd>{unit.shutoff_valve_location}</dd>
               </div>
-              <div>
+              <div className="py-3 first:pt-1">
                 <dt className="font-medium text-heading">Utilities and trash</dt>
                 <dd>{unit.utility_notes}</dd>
               </div>
-              <div>
+              <div className="py-3 first:pt-1">
                 <dt className="font-medium text-heading">Appliances and heating</dt>
                 <dd>{unit.appliance_notes}</dd>
               </div>
               {lease && (
-                <div>
+                <div className="py-3 first:pt-1">
                   <dt className="font-medium text-heading">Lease summary</dt>
                   <dd>{lease.lease_summary_text}</dd>
                 </div>

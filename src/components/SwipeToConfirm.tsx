@@ -130,7 +130,7 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
         type="button"
         disabled={disabled || confirmed}
         onClick={completeAction}
-        className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium whitespace-nowrap text-body underline underline-offset-4"
+        className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium whitespace-nowrap text-accent underline-offset-4 hover:underline"
       >
         Or click to confirm
       </button>

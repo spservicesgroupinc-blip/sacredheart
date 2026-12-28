@@ -91,7 +91,7 @@ export const Sheet: React.FC<SheetProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
-      className={`sheet mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-t-sheet bg-surface text-body ${shape}`}
+      className={`sheet mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-y-auto overscroll-contain rounded-t-sheet border-x border-t border-rule bg-surface text-body print:border-0 sm:border-b ${shape}`}
     >
       <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
         <div
@@ -110,8 +110,8 @@ export const Sheet: React.FC<SheetProps> = ({
           onPointerCancel={endDrag}
         >
           <div className="mx-auto h-1 w-10 rounded-full bg-control sm:hidden" />
-          <div className="flex items-start justify-between gap-4 py-2">
-            <div className="min-w-0 pt-2">
+          <div className="flex items-start justify-between gap-4 border-b border-rule py-3">
+            <div className="min-w-0">
               <h2 id={titleId} className="text-title">
                 {title}
               </h2>
@@ -121,7 +121,7 @@ export const Sheet: React.FC<SheetProps> = ({
               type="button"
               aria-label={closeLabel}
               onClick={close}
-              className="-mr-2 min-h-12 shrink-0 rounded-control px-2 text-label font-semibold text-heading underline underline-offset-4 hover:bg-neutral"
+              className="-mr-2 min-h-11 shrink-0 rounded-control px-2 text-label font-semibold text-heading underline-offset-4 hover:bg-neutral hover:underline"
             >
               Close
             </button>
