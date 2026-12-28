@@ -4,7 +4,7 @@
 
 Use Node 22.18+ and the locked dependencies (`bun install --frozen-lockfile`). Run `npm run lint`, `npm test`, `npm run build`, then `npm start`. The default server binds to loopback. It uses in-memory sample data and never contacts email or payment providers. Data resets on restart. Previous localStorage records remain untouched and are not automatically merged. Only use sample data here.
 
-Open Tenant view, select a lease that owes rent, then Ask. Try “I paid $300 by Zelle yesterday.” Switch to Owner view, Ledger, then expand the renter request. Verify the receipt independently before confirming. The ledger preview runs against a copy. Email previews, approvals, settings and closed requests are on Ledger. No live dispatch is implied by updating a repair status.
+Open Tenant view, select a lease that owes rent, then Messages. Try “I paid $300 by Zelle yesterday.” Switch to Owner view, Ledger, then expand the renter request. Verify the receipt independently before confirming. The ledger preview runs against a copy. Email previews, approvals, settings and closed requests are on Ledger. No live dispatch is implied by updating a repair status.
 
 ## Pilot configuration
 

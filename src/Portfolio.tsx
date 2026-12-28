@@ -70,7 +70,8 @@ export function PortfolioRoot() {
       fail('');
       return result;
     } catch (e) {
-      problem(e as Error);
+      // A message that fails says so in the conversation, beside the message itself.
+      if (type !== 'chat' || (e as Error).message === 'Sign in required') problem(e as Error);
       return null;
     }
   };

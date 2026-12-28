@@ -168,6 +168,8 @@ export interface AITriageResult {
 
 export interface ChatMessage {
   id: string;
+  /** Set by the sender, so a message keeps its place on screen once the server has it. */
+  ref?: string;
   role: 'tenant' | 'assistant';
   text: string;
   photoDataUrl?: string;

@@ -18,6 +18,8 @@ import {
   requireThat,
   run,
   uid,
+  settled,
+  escalate,
   type State,
 } from './engine.ts';
 import {providers} from './providers.ts';
@@ -228,25 +230,35 @@ export function setup(
         requireThat(
           typeof a.text === 'string' &&
             a.text.length <= 3000 &&
-            (!a.photo || /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(a.photo)),
+            (!a.photo || /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(a.photo)) &&
+            (a.ref === undefined || (typeof a.ref === 'string' && /^[a-z0-9-]{8,80}$/i.test(a.ref))),
         );
         const unit = s.db.properties_units.find((u) => u.unit_id === l.unit_id);
-        let ai;
-        if (
+        const consult = () =>
+          ask(
+            a.text,
+            JSON.stringify([l.lease_summary_text, unit?.utility_notes, unit?.appliance_notes]),
+            a.photo,
+          ).catch(() => undefined);
+        const useAi =
           !emergency(a.text) &&
-          !/paid|sent|balance|owe|zelle|payment|dispute|cash|check|extension|amount/i.test(a.text)
-        ) {
+          !/paid|sent|balance|owe|zelle|payment|dispute|cash|check|extension|amount/i.test(a.text);
+        const quick = settled(a.text, a.photo);
+        let ai;
+        if (useAi && !quick) {
           ai = await Promise.race([
-            ask(
-              a.text,
-              JSON.stringify([l.lease_summary_text, unit?.utility_notes, unit?.appliance_notes]),
-              a.photo,
-            ).catch(() => undefined),
+            consult(),
             new Promise((resolve) => setTimeout(resolve, 6000)),
           ]);
         }
         if (s.seen.includes(key)) return void res.json(snapshot(who));
-        chat(s, l, a.text, now, a.photo, a.ticket, ai);
+        const ticket = chat(s, l, a.text, now, a.photo, a.ticket, ai as Parameters<typeof chat>[6], a.ref);
+        if (useAi && quick && ticket)
+          void consult()
+            .then((late) => {
+              if (late?.emergencyAlertOwner && escalate(s, ticket.id, Date.now())) save();
+            })
+            .catch(() => console.error('Emergency check failed'));
       } else if (['inspection', 'vacate', 'application'].includes(a.type)) {
         requireThat(l && (!live || !owner));
         if (a.type === 'inspection')

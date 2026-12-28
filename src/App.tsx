@@ -27,7 +27,8 @@ import {OwnerLedgerView} from './components/owner/OwnerLedgerView';
 import {OwnerMaintenanceView} from './components/owner/OwnerMaintenanceView';
 import {OwnerSheetsAndFormsView} from './components/owner/OwnerSheetsAndFormsView';
 import {TenantHomeView} from './components/tenant/TenantHomeView';
-import {TenantAIChatView} from './components/tenant/TenantAIChatView';
+import {TenantChat} from './components/tenant/chat/TenantChat';
+import {useOutbox} from './hooks/useOutbox';
 import {TenantFormsView} from './components/tenant/TenantFormsView';
 import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
 import {NoticePreviewModal} from './components/modals/NoticePreviewModal';
@@ -39,6 +40,7 @@ const THEME_STORAGE_KEY = 'keystone_pm_theme_v1';
 export default function App({p, send}: {p: Portfolio; send: Send}) {
   const db = p.db,
     chatByLease = p.chats;
+  const outbox = useOutbox(send);
   const renter = p.role !== 'owner';
   const [target, setTarget] = useState(new URLSearchParams(location.search).get('ticket') || '');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -181,6 +183,8 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
     window.scrollTo({top: 0, behavior: 'instant'});
   }, [portalMode, ownerTab, tenantTab]);
 
+  const chatting = portalMode === 'tenant' && tenantTab === 'chat';
+
   // State mutations
   const action = async (type: string, fields: Record<string, unknown>, message = 'Saved') => {
     const ok = !!(await send(type, fields));
@@ -247,7 +251,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
 
   const tenantNavItems: {key: TenantTab; label: string}[] = [
     {key: 'home', label: 'Home'},
-    {key: 'chat', label: 'Ask'},
+    {key: 'chat', label: 'Messages'},
     {key: 'forms', label: 'Forms'},
   ];
 
@@ -264,8 +268,8 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
   });
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-body">
-      <header className="on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
+    <div className={`flex min-h-dvh flex-col bg-canvas text-body ${chatting ? 'chat-shell' : ''}`}>
+      <header className="top-bar on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink md:hidden">
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 px-4 py-2">
           <span className="wordmark">
             Sacred Heart <span>Apartments</span>
@@ -385,20 +389,22 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
       </aside>
 
       <main
-        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-[var(--rail)] ${
+        className={`flex min-h-0 min-w-0 flex-1 origin-top flex-col pb-(--nav-h) md:pb-0 md:pl-[var(--rail)] ${
           hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
         }`}
       >
         <div
           key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
-          className="mx-auto flex w-full max-w-7xl flex-1 animate-view-enter flex-col page-space px-4 pt-6 md:pb-12"
+          className={`mx-auto flex w-full flex-1 animate-view-enter flex-col ${
+            chatting ? 'min-h-0' : 'max-w-7xl page-space px-4 pt-6 md:pb-12'
+          }`}
         >
-          {!p.live && (
+          {!p.live && !chatting && (
             <p className="mb-3 text-meta text-subtext md:hidden">
               Local demo. Email and payments are off.
             </p>
           )}
-          {p.live && !renter && (
+          {p.live && !renter && !chatting && (
             <div className="mb-3 flex items-center justify-between text-meta text-subtext md:hidden">
               <span>{portalMode === 'tenant' ? 'Read-only tenant preview' : 'Owner account'}</span>
               <button onClick={logout} className="underline">
@@ -406,10 +412,10 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
               </button>
             </div>
           )}
-          {p.live && !renter && portalMode === 'tenant' && (
+          {p.live && !renter && portalMode === 'tenant' && !chatting && (
             <p className="mb-4 hidden text-meta text-subtext md:block">Read-only tenant preview</p>
           )}
-          {portalMode === 'tenant' && !renter && activeTenantLease && activeTenantUnit && (
+          {portalMode === 'tenant' && !chatting && !renter && activeTenantLease && activeTenantUnit && (
             <div className="mb-6 flex items-center justify-between gap-4 md:hidden">
               <span className="shrink-0 text-label text-subtext">Viewing as</span>
               <select
@@ -496,41 +502,23 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
                 />
               )}
               {tenantTab === 'chat' && (
-                <div>
-                  {p.cases.some((c) => c.lease === activeTenantLease.lease_id) && (
-                    <label className="mb-4 block max-w-lg">
-                      Request
-                      <select
-                        className={inputClass()}
-                        value={target}
-                        onChange={(e) => setTarget(e.target.value)}
-                      >
-                        <option value="">New question or request</option>
-                        {p.cases
-                          .filter((c) => c.lease === activeTenantLease.lease_id)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.status} — {c.subject.slice(0, 45)}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                  )}
-                  <TenantAIChatView
-                    key={activeTenantLease.lease_id}
-                    unit={activeTenantUnit}
-                    lease={activeTenantLease}
-                    messages={chatByLease[activeTenantLease.lease_id] ?? []}
-                    onSend={async (text, photo) =>
-                      !!(await send('chat', {
-                        text,
-                        photo,
-                        lease: activeTenantLease.lease_id,
-                        ticket: target,
-                      }))
-                    }
-                  />
-                </div>
+                <TenantChat
+                  key={activeTenantLease.lease_id}
+                  unit={activeTenantUnit}
+                  lease={activeTenantLease}
+                  messages={chatByLease[activeTenantLease.lease_id] ?? []}
+                  requests={p.cases.filter((c) => c.lease === activeTenantLease.lease_id)}
+                  outbox={outbox.items.filter((o) => o.lease === activeTenantLease.lease_id)}
+                  target={target}
+                  readOnly={p.live && !renter}
+                  onTarget={setTarget}
+                  onSend={(text, photo) => {
+                    outbox.send({lease: activeTenantLease.lease_id, text, photo, ticket: target});
+                    setTarget('');
+                  }}
+                  onRetry={outbox.retry}
+                  onDiscard={outbox.discard}
+                />
               )}
               {tenantTab === 'forms' && (
                 <TenantFormsView
@@ -549,7 +537,7 @@ export default function App({p, send}: {p: Portfolio; send: Send}) {
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-30 on-ink flex h-(--nav-h) items-start bg-ink *:flex-1 md:hidden"
+        className="tab-bar no-print fixed inset-x-0 bottom-0 z-30 on-ink flex h-(--nav-h) items-start bg-ink *:flex-1 md:hidden"
       >
         {portalMode === 'owner'
           ? ownerNavItems.map(({key, label, badge}) => (

@@ -14,6 +14,8 @@ import {
   eligible,
   held,
   addEntry,
+  settled,
+  escalate,
 } from './engine.ts';
 import {view} from './api.ts';
 import {settlement} from './providers.ts';
@@ -115,6 +117,52 @@ test('balance lookup, follow-up, unrelated complaint and emergency fallback', ()
   run(s, start + 16 * 60000);
   assert.ok(s.mail.some((m) => m.kind === 'Backup'));
   assert.equal(s.mail.filter((m) => m.kind === 'Alert').length, 1);
+});
+test('chat replies: repairs are recognised, being broke is not a repair, refs are kept', () => {
+  const {s, l, id} = example();
+  assert.equal(chat(s, l, 'My pipes are broke', start)!.category, 'Repair');
+  assert.equal(chat(s, l, 'The place smells awful', start)!.category, 'Repair');
+  assert.notEqual(chat(s, l, 'Do I have to pay rent if I am broke', start)?.category, 'Repair');
+  assert.equal(chat(s, l, 'I smell gas', start)!.urgent, true);
+  assert.equal(chat(s, l, 'how much?', start, '', '', undefined, 'ref-12345'), undefined);
+  const [sent, reply] = s.chats[id].slice(-2);
+  assert.equal(sent.ref, 'ref-12345');
+  assert.match(reply.text, /^You owe \$2150\.00/);
+});
+test('decided replies skip the AI wait, and a late AI emergency is raised once', () => {
+  const {s, l, id} = example();
+  for (const text of ['thanks', 'My sink leaks', 'It is under the sink']) assert.ok(settled(text));
+  assert.ok(!settled('Can I have a dog?'));
+  const t = chat(s, l, 'My heater is making a noise', start)!;
+  const before = s.mail.filter((m) => m.kind === 'Alert').length;
+  assert.equal(escalate(s, t.id, start), true);
+  assert.equal(escalate(s, t.id, start), false);
+  assert.equal(t.urgent, true);
+  assert.equal(s.mail.filter((m) => m.kind === 'Alert').length, before + 1);
+  assert.match(s.chats[id].at(-1)!.text, /emergency services/);
+});
+test('answers to the assistant join the repair it asked about', () => {
+  const {s, l} = example();
+  const t = chat(s, l, 'My sink leaks', start)!;
+  assert.equal(chat(s, l, 'Upstairs bathroom, since Friday', start)!.id, t.id);
+  assert.equal(chat(s, l, 'Photo of a problem in my unit.', start, 'data:image/png;base64,AAAA')!.id, t.id);
+  assert.equal(s.cases.length, 1);
+  assert.notEqual(chat(s, l, 'My toilet is broken', start)!.id, t.id);
+  assert.equal(chat(s, l, 'I smell gas', start)!.urgent, true);
+});
+test('a pet question quotes only the pet rule', () => {
+  const {s, l, id} = example();
+  chat(s, l, 'Can I have a dog?', start);
+  const reply = s.chats[id].at(-1)!.text;
+  assert.match(reply, /1 dog or cat/);
+  assert.doesNotMatch(reply, /Trash|Quiet hours/);
+});
+test('a repeated payment report still shows what the renter sent', () => {
+  const {s, l, id} = example();
+  const text = 'I sent $50 by Zelle yesterday';
+  decide(s, chat(s, l, text, start)!.id, 'reject', start);
+  chat(s, l, text, start + 1000);
+  assert.deepEqual(s.chats[id].slice(-2).map((m) => m.role), ['tenant', 'assistant']);
 });
 test('settlement beats delayed failures and cumulative refunds post only once', () => {
   const {s, id} = example();

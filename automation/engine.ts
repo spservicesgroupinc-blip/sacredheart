@@ -226,7 +226,8 @@ export function decide(
   t.notes.push(result);
   (s.chats[t.lease] ??= []).push({
     role: 'assistant',
-    text: t.id + ' — ' + result,
+    text: 'About “' + t.subject + '”: ' + result,
+    createdTicketId: t.id,
     id: uid(),
     timestamp: new Date(now).toISOString(),
   });
@@ -252,11 +253,41 @@ const topics: [RegExp, string][] = [
   [/move.?out|moving out|vacat|end my lease/i, 'Move-out'],
   [/noise|noisy|complaint|too loud|harass|disturb/i, 'Complaint'],
   [
-    /repair|leak|broken|plumb|toilet|outlet|stopped working|not working|won.t work|fix |clog|maintenance|mold|heater|thermostat/i,
+    /repair|leak|broken|(?<!\bam |\bi.m )\bbroke\b|burst|\bpipes?\b|smell|stink|plumb|toilet|outlet|stopped working|not working|won.t work|fix |clog|maintenance|mold|heater|thermostat/i,
     'Repair',
   ],
   [/renew|request|permission|change my lease|add .*lease/i, 'Lease request'],
 ];
+const followUp = /^(it |still |also |this is |same |here is |here.s |the same |again )/i;
+const greeting = /^(hello|hi|thanks|thank you)[!. ]*$/i;
+/** True when the reply does not depend on the AI, so the renter should not wait for it. */
+export const settled = (text: string, photo = '') =>
+  !!photo || greeting.test(text) || followUp.test(text) || topics.some(([re]) => re.test(text));
+/** The sentences of a lease summary about what was asked, or all of it when none stand out. */
+function leasePart(summary: string, question: string) {
+  const about = [/\b(pets?|dogs?|cats?)\b/i, /smok/i, /\b(lease end|vacate|renew)/i].find((re) => re.test(question));
+  const found = about && summary.split(/(?<=\.)\s+/).filter((sentence) => about.test(sentence));
+  return found?.length ? found.join(' ') : summary;
+}
+const DANGER =
+  'If there is immediate danger, contact local emergency services now. Do not wait for a reply.';
+/** The AI read an ordinary request as an emergency after the renter was answered. */
+export function escalate(s: State, id: string, now: number) {
+  const t = s.cases.find((c) => c.id === id);
+  if (!t || t.urgent || t.closed) return false;
+  t.urgent = true;
+  const repair = s.db.maintenance_tickets.find((r) => r.ticket_id === id);
+  if (repair) repair.urgency = 'Emergency';
+  (s.chats[t.lease] ??= []).push({
+    role: 'assistant',
+    id: uid(),
+    timestamp: new Date(now).toISOString(),
+    text: 'This could be an emergency, so I’ve marked it urgent. ' + DANGER,
+    createdTicketId: id,
+  });
+  queue(s, 'Alert', t.lease, 'urgent:' + id, t.category + ' may be an emergency.', now, id);
+  return true;
+}
 export function chat(
   s: State,
   l: Lease,
@@ -265,6 +296,7 @@ export function chat(
   photo = '',
   reference = '',
   ai?: {reply?: string; category?: string; shouldCreateTicket?: boolean; emergencyAlertOwner?: boolean},
+  ref?: string,
 ) {
   const id = l.lease_id;
   requireThat(
@@ -282,6 +314,13 @@ export function chat(
   const status = /status|any updates?|what.s happening|where.*repair/i.test(text);
   const matched = topics.find(([re]) => re.test(text))?.[1];
   const isQuestion = /^(what|how|can |am |when |where |do |is |are |does |have |why )|\?$/i.test(text);
+  // The assistant just asked where, when and for a photo, so a plain reply belongs to that repair.
+  const answering =
+    !urgent &&
+    !matched &&
+    !isQuestion &&
+    last?.category === 'Repair' &&
+    log.at(-1)?.createdTicketId === last.id;
   let category = urgent ? 'Emergency' : matched;
   if (
     !urgent &&
@@ -305,24 +344,27 @@ export function chat(
       open.find((t) => !matched || t.category === matched) ||
       s.cases.find((t) => t.lease === id && (!matched || t.category === matched));
     answer = found
-      ? found.id + ' — ' + found.subject + ' · ' + found.status
-      : 'No matching request found. Please describe the issue.';
+      ? 'Your request “' + found.subject + '” is marked ' + found.status.toLowerCase() + '.'
+      : 'I can’t find a request like that. What is going on?';
   } else if (!category && /payment methods?|how (can|do) i pay|pay by|pay with/i.test(text)) {
     answer =
-      'Check Home for online payment availability. For payments made outside the portal, report the amount, date and method here for verification.';
+      'Home shows whether you can pay online. If you paid another way, tell me the amount, the date and how you paid, and management will check it.';
   } else if (
     !category &&
-    /balance|how much.*(owe|rent|paid)|rent due|when.*rent|have i paid/i.test(text)
+    /balance|^how much\W*$|how much.*(owe|rent|paid)|rent due|when.*rent|have i paid/i.test(text)
   ) {
     answer =
-      'Recorded balance: ' +
-      money(due) +
-      '. Monthly rent: ' +
+      (due > 0
+        ? 'You owe ' + money(due) + '.'
+        : due < 0
+          ? 'You have a credit of ' + money(-due) + '.'
+          : 'You don’t owe anything right now.') +
+      ' Rent is ' +
       money(l.rent_amount) +
-      ', due on day ' +
+      ' a month, due on day ' +
       l.due_day +
       '.' +
-      (claim(s, id) ? ' A payment is awaiting verification.' : '');
+      (claim(s, id) ? ' Management is still checking a payment you reported.' : '');
   } else if (
     !category &&
     !linked &&
@@ -341,7 +383,7 @@ export function chat(
     /trash|recycl|utilit|garbage pickup/i.test(text) &&
     s.db.properties_units.find((u) => u.unit_id === l.unit_id)?.utility_notes
   ) {
-    answer = 'Unit notes: ' + s.db.properties_units.find((u) => u.unit_id === l.unit_id)?.utility_notes;
+    answer = 'Here is what I have for your unit: ' + s.db.properties_units.find((u) => u.unit_id === l.unit_id)?.utility_notes;
   } else if (
     !category &&
     !linked &&
@@ -350,14 +392,16 @@ export function chat(
     /pet|dog|cat|lease terms|lease end|smoking/i.test(text) &&
     l.lease_summary_text
   ) {
-    answer = 'Your lease summary: ' + l.lease_summary_text;
-  } else if (!category && !linked && !photo && /^(hello|hi|thanks|thank you)[!. ]*$/i.test(text)) {
-    answer = 'How can I help with rent, your lease or a repair?';
+    answer = 'Here is what your lease summary says: ' + leasePart(l.lease_summary_text, text);
+  } else if (!category && !linked && !photo && greeting.test(text)) {
+    answer = /^t/i.test(text)
+      ? 'You’re welcome.'
+      : 'Hi. I can help with rent, your lease or a repair. What do you need?';
   } else {
     if (
       !category &&
       last &&
-      /^(it |still |also |this is |same |here is |here.s |the same |again )/i.test(text)
+      (answering || followUp.test(text))
     )
       category = last.category;
     if (
@@ -380,12 +424,15 @@ export function chat(
           c.subject === text.slice(0, 160),
       )
     ) {
-      log.push({
-        role: 'assistant',
-        id: uid(),
-        timestamp: stamp,
-        text: 'This payment report was already reviewed. Check your balance and decision history.',
-      });
+      log.push(
+        {role: 'tenant', id: uid(), ref, timestamp: stamp, text, photoDataUrl: photo},
+        {
+          role: 'assistant',
+          id: uid(),
+          timestamp: stamp,
+          text: 'Management already reviewed that payment. Home shows your current balance.',
+        },
+      );
       return;
     }
     ticket = open.find(
@@ -395,9 +442,10 @@ export function chat(
           c.id === linked?.id ||
           (!linked &&
             c.id === last?.id &&
-            /^(it |still |also |this is |same |here is |here.s |the same |again )/i.test(text)) ||
+            (answering || followUp.test(text))) ||
           c.subject === text.slice(0, 160)),
     );
+    const added = !!ticket;
     if (!ticket) {
       const deadline = new Date(now + day);
       while ([0, 6].includes(deadline.getUTCDay())) deadline.setUTCDate(deadline.getUTCDate() + 1);
@@ -453,13 +501,20 @@ export function chat(
         ticket.method;
     }
     answer = urgent
-      ? 'If there is immediate danger, contact local emergency services now. Do not wait for a reply.'
+      ? DANGER
       : verify
-        ? 'Payment verification is open. Please include the amount, date and method if missing. Your balance changes only after confirmation.'
-        : 'Your ' + category.toLowerCase() + ' is on file. Reply on this ticket to add details.';
+        ? 'Thanks. Management will check this payment, and your balance changes once they confirm it.' +
+          (ticket.amount && ticket.method
+            ? ''
+            : ' If you left out the amount, the date or how you paid, send that too.')
+        : added
+          ? 'Thanks, I added that to your request.'
+          : category === 'Repair'
+            ? 'I’ve logged this as a repair for management to review. Where exactly is it, and when did it start? A photo helps too.'
+            : 'I’ve passed this to management to review. Send anything else they should know.';
   }
   log.push(
-    {role: 'tenant', id: uid(), timestamp: stamp, text, photoDataUrl: photo},
+    {role: 'tenant', id: uid(), ref, timestamp: stamp, text, photoDataUrl: photo},
     {role: 'assistant', id: uid(), timestamp: stamp, text: answer, createdTicketId: ticket?.id},
   );
   return ticket;

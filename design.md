@@ -31,6 +31,13 @@ The owner asked for none. Every control is labeled with words. Do not add an ico
 ## Shared pieces
 `src/components/ui`: `Page`, `Door`, `buttonClass`, `Pick`, `Badge`, `Sheet`.
 
+## Messages
+The renter chat follows iPhone Messages, at the owner's request (December 28, 2026). It is the one place with round shapes.
+- `src/chat.css`: 20px bubbles, black for the renter and `neutral` for the assistant, a tight corner on the last of a run.
+- Three moving dots mean a reply is coming. They are the only symbol in the app.
+- A sent message appears at once. Times show only after a 15 minute pause. Failures appear under the message.
+- The conversation scrolls and the page does not. On phones the top and tab bars leave while the keyboard is open.
+
 ## Words
 Plain and short: "Two units owe $2,625", "Write notice", "Log payment". Say only what the app really did.
 
