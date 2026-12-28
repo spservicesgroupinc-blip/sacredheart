@@ -24,44 +24,48 @@ export const DemoPayment: React.FC<DemoPaymentProps> = ({unit, balance, onPay, o
       <h1 ref={heading} tabIndex={-1} className="text-display outline-none">
         {paid ? 'Paid. Thank you.' : 'Pay rent'}
       </h1>
-      {paid ? (
-        <>
-          <p className="mt-2 mb-6 text-copy">Your receipt is also in Alerts.</p>
-          <Receipt entry={paid} unit={unit} balance={balance} />
-          <button type="button" className={buttonClass('primary', 'mt-6 min-h-14 w-full')} onClick={onDone}>
-            Done
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="mt-2 mb-6 text-copy">
-            <strong>Demo payment. No card is charged.</strong> Stripe’s secure page goes here when the app
-            is live.
-          </p>
-          <dl className="divide-y divide-hairline border-y border-hairline">
-            <Line label="For">
-              {unit.property_name}, Unit {unit.unit_number}
-            </Line>
-            <Line label="Amount">{money(balance)}</Line>
-          </dl>
-          <button
-            type="button"
-            disabled={busy || balance <= 0}
-            className={buttonClass('primary', 'mt-6 min-h-14 w-full text-copy')}
-            onClick={async () => {
-              setBusy(true);
-              const entry = await onPay(Math.round(balance * 100));
-              setBusy(false);
-              if (entry) setPaid(entry);
-            }}
-          >
-            {busy ? 'Paying…' : `Pay ${money(balance)}`}
-          </button>
-          <button type="button" className={buttonClass('ghost', 'mt-2 w-full')} onClick={onDone}>
-            Cancel
-          </button>
-        </>
-      )}
+      <div className="panel mt-4 p-4 md:p-6">
+        {paid ? (
+          <>
+            <p className="text-copy">Your receipt is also in Alerts.</p>
+            <div className="mt-4">
+              <Receipt entry={paid} unit={unit} balance={balance} />
+            </div>
+            <button type="button" className={buttonClass('primary', 'mt-6 w-full')} onClick={onDone}>
+              Done
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="text-copy">
+              <strong>Demo payment. No card is charged.</strong> Stripe’s secure page goes here when the
+              app is live.
+            </p>
+            <dl className="mt-4 divide-y divide-hairline">
+              <Line label="For">
+                {unit.property_name}, Unit {unit.unit_number}
+              </Line>
+              <Line label="Amount">{money(balance)}</Line>
+            </dl>
+            <button
+              type="button"
+              disabled={busy || balance <= 0}
+              className={buttonClass('primary', 'mt-6 w-full')}
+              onClick={async () => {
+                setBusy(true);
+                const entry = await onPay(Math.round(balance * 100));
+                setBusy(false);
+                if (entry) setPaid(entry);
+              }}
+            >
+              {busy ? 'Paying…' : `Pay ${money(balance)}`}
+            </button>
+            <button type="button" className={buttonClass('ghost', 'mt-2 w-full')} onClick={onDone}>
+              Cancel
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 };

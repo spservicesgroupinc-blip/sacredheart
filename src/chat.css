@@ -29,8 +29,8 @@
   border-radius: 1.25rem;
 }
 .bubble-mine {
-  background: var(--c-primary);
-  color: var(--c-on-primary);
+  background: var(--c-ink);
+  color: var(--c-on-ink);
   transform-origin: bottom right;
 }
 .bubble-theirs {

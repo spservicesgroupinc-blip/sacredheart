@@ -3,7 +3,7 @@ import {features} from '../../lib/features';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
 import {isRefund, isRent, rentStatus} from '../../lib/rent';
 import type {Lease, PropertyUnit, RentLedgerEntry} from '../../types/pm';
-import {buttonClass, Line} from '../ui/controls';
+import {Door, buttonClass, Line} from '../ui/controls';
 import {day, money} from '../ui/format';
 import {Sheet} from '../ui/Sheet';
 import {TenantUnitInfo} from './TenantUnitInfo';
@@ -57,47 +57,46 @@ export const TenantHome: React.FC<TenantHomeProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-3xl pb-8">
-      <section aria-labelledby="balance" className="home-top">
-        <div className="on-ink address-plate">
-          <span className="door">{unit.unit_number}</span>
-          <span className="sr-only">Unit number</span>
-        </div>
-        <div className="min-w-0">
-          <p className="text-label text-subtext">{unit.property_name}</p>
-          <h1 id="balance" className="money mt-1">
-            {owes ? (
-              <>
-                <span className="block text-copy font-medium tracking-normal text-body">You owe</span>
-                <span className="block text-amount text-accent">{money(balance)}</span>
-              </>
-            ) : (
-              <span className="block text-display">
-                {balance < 0 ? `You have a ${money(-balance)} credit` : 'You’re paid up'}
-              </span>
-            )}
-          </h1>
-          <p className="mt-1 text-copy">
-            {status.extrasOnly
-              ? 'Your rent is paid. This is for other charges.'
-              : status.state === 'overdue'
-              ? `This was due ${day(status.date)}.`
-              : status.state === 'today'
-                ? 'This is due today.'
-                : status.date
-                  ? `Next rent: ${money(lease.rent_amount)}, due ${day(status.date)}.`
-                  : `Your lease ends ${day(lease.end_date)}.`}
-          </p>
+      <section aria-labelledby="balance" className="panel p-4 md:p-6">
+        <div className="flex items-center gap-4">
+          <Door number={unit.unit_number} onCard />
+          <div className="min-w-0">
+            <p className="text-meta text-subtext">{unit.property_name}</p>
+            <h1 id="balance" className="money mt-1">
+              {owes ? (
+                <>
+                  <span className="block text-copy font-medium tracking-normal text-body">You owe</span>
+                  <span className="block text-display text-danger">{money(balance)}</span>
+                </>
+              ) : (
+                <span className={`block text-display ${balance < 0 ? 'text-success' : 'text-heading'}`}>
+                  {balance < 0 ? `You have a ${money(-balance)} credit` : 'You’re paid up'}
+                </span>
+              )}
+            </h1>
+            <p className="mt-1 text-label text-subtext">
+              {status.extrasOnly
+                ? 'Your rent is paid. This is for other charges.'
+                : status.state === 'overdue'
+                ? `This was due ${day(status.date)}.`
+                : status.state === 'today'
+                  ? 'This is due today.'
+                  : status.date
+                    ? `Next rent: ${money(lease.rent_amount)}, due ${day(status.date)}.`
+                    : `Your lease ends ${day(lease.end_date)}.`}
+            </p>
+          </div>
         </div>
         {owes &&
           (lease.block_online_payments ? (
-            <p role="alert" className="home-action rounded-control bg-danger-soft p-4 text-label text-danger">
+            <p role="alert" className="mt-4 rounded-sheet bg-danger-soft p-4 text-label text-danger">
               Online payments are paused for your unit. Contact your landlord.
             </p>
           ) : canPay ? (
             <button
               type="button"
               disabled={busy}
-              className={buttonClass('primary', 'home-action min-h-14 text-copy')}
+              className={buttonClass('primary', 'mt-4 w-full')}
               onClick={async () => {
                 setBusy(true);
                 await onPay();
@@ -107,12 +106,12 @@ export const TenantHome: React.FC<TenantHomeProps> = ({
               {busy ? 'Opening payment page…' : 'Pay rent'}
             </button>
           ) : (
-            <p className="home-action text-label text-subtext">
+            <p className="mt-4 text-label text-subtext">
               Online payment is not set up yet. Contact your landlord to pay.
             </p>
           ))}
         {processing && owes && (
-          <p role="status" className="home-action text-label">
+          <p role="status" className="mt-4 text-label">
             Your payment is being confirmed. Your balance updates here when it clears.
           </p>
         )}
@@ -123,15 +122,15 @@ export const TenantHome: React.FC<TenantHomeProps> = ({
           Payments and charges
         </h2>
         {rows.length === 0 ? (
-          <p className="mt-2 text-label text-subtext">Nothing yet. Your payments will be listed here.</p>
+          <p className="panel mt-2 p-4 text-label text-subtext">Nothing yet. Your payments will be listed here.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+          <ul className="panel mt-2 divide-y divide-hairline">
             {rows.map((row) => {
               const paid = row.type === 'Payment';
               const line = (
                 <>
                   <span className="min-w-0">
-                    <span className="block text-label font-medium text-heading">
+                    <span className="block text-label font-semibold text-heading">
                       {paid
                         ? `Paid ${row.payment_method === 'Online' ? 'online' : `by ${row.payment_method === 'Zelle' ? 'Zelle' : row.payment_method.toLowerCase()}`}`
                         : isRefund(row)
@@ -145,7 +144,7 @@ export const TenantHome: React.FC<TenantHomeProps> = ({
                     <span className="block text-meta text-subtext">{day(row.date)}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="money block text-copy font-semibold text-heading">
+                    <span className="money block text-label font-semibold text-heading">
                       {paid || row.type === 'Credit' ? '−' : ''}
                       {money(row.amount)}
                     </span>
@@ -155,7 +154,8 @@ export const TenantHome: React.FC<TenantHomeProps> = ({
                   </span>
                 </>
               );
-              const shape = 'flex min-h-14 w-full items-center justify-between gap-4 py-2 text-left';
+              const shape =
+                'flex min-h-14 w-full items-center justify-between gap-4 px-4 py-2 text-left md:px-6';
               return (
                 <li key={row.entry_id}>
                   {paid ? (

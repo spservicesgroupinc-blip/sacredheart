@@ -3,7 +3,7 @@ import {SAFETY} from '../../../lib/danger';
 
 /** Works with no signal and before anything is sent. */
 export const SafetyNotice: React.FC<{note?: string}> = ({note}) => (
-  <div role="alert" className="rounded-control bg-emergency p-4 text-on-emergency">
+  <div role="alert" className="rounded-sheet bg-emergency p-4 text-on-emergency">
     <p className="text-section font-semibold">{SAFETY}</p>
     {note && <p className="mt-2 text-label">{note}</p>}
     <a

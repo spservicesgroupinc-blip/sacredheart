@@ -12,18 +12,18 @@ export const TenantUnitInfo: React.FC<{unit: PropertyUnit; lease: Lease}> = ({un
       <h2 id="unit-info-heading" className="text-section">
         Your unit
       </h2>
-      <dl className="mt-2 divide-y divide-hairline border-y border-hairline">
+      <dl className="panel mt-2 divide-y divide-hairline px-4 md:px-6">
         <div className="py-3">
-          <dt className="text-label font-medium text-heading">Water shutoff, in an emergency</dt>
-          <dd className="mt-1 text-label">{unit.shutoff_valve_location}</dd>
+          <dt className="text-meta text-subtext">Water shutoff, in an emergency</dt>
+          <dd className="mt-1 text-label font-medium text-heading">{unit.shutoff_valve_location}</dd>
         </div>
         <div className="py-3">
-          <dt className="text-label font-medium text-heading">Utilities and trash</dt>
-          <dd className="mt-1 text-label">{unit.utility_notes}</dd>
+          <dt className="text-meta text-subtext">Utilities and trash</dt>
+          <dd className="mt-1 text-label font-medium text-heading">{unit.utility_notes}</dd>
         </div>
         <div className="py-3">
-          <dt className="text-label font-medium text-heading">Lease term</dt>
-          <dd className="money mt-1 text-label">
+          <dt className="text-meta text-subtext">Lease term</dt>
+          <dd className="money mt-1 text-label font-medium text-heading">
             {day(lease.start_date)} to {day(lease.end_date)}
           </dd>
         </div>

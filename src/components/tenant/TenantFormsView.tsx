@@ -119,7 +119,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     }))return;
     setInspectionError('');
     setInspectionFeedback(
-      `${inspectionType} Condition Checklist saved to the owner’s view. No message was sent.`,
+      `${inspectionType === 'Move-In' ? 'Move-in' : 'Move-out'} checklist saved to the owner’s view. No message was sent.`,
     );
     setRooms(DEFAULT_ROOMS);
     setSignature('');
@@ -198,25 +198,26 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
         {/* Form 1: Move-In / Move-Out Condition Checklist */}
         {activeTab === 'inspection' && (
-          <form onSubmit={handleInspectionSubmit} className="mt-8">
-            <h2 className="text-section">Condition checklist</h2>
-            <p className="mt-1 text-label text-subtext">
-              Note the condition of each room and add a photo from your phone.
-            </p>
-            <div className="mt-4">
-              <PickRow label="Checklist type">
-                {(['Move-In', 'Move-Out'] as const).map((t) => (
-                  <Pick key={t} active={inspectionType === t} onClick={() => setInspectionType(t)}>
-                    {t}
-                  </Pick>
-                ))}
-              </PickRow>
+          <form onSubmit={handleInspectionSubmit} className="panel mt-8 divide-y divide-hairline p-4 md:p-6">
+            <div className="pb-4">
+              <h2 className="text-section">Condition checklist</h2>
+              <p className="mt-1 text-label text-subtext">
+                Note the condition of each room and add a photo from your phone.
+              </p>
+              <div className="mt-3">
+                <PickRow label="Checklist type">
+                  {(['Move-In', 'Move-Out'] as const).map((t) => (
+                    <Pick key={t} active={inspectionType === t} onClick={() => setInspectionType(t)}>
+                      {t === 'Move-In' ? 'Move in' : 'Move out'}
+                    </Pick>
+                  ))}
+                </PickRow>
+              </div>
             </div>
 
-            <div className="mt-4 space-y-1.5">
-              {rooms.map((room, idx) => (
-                <section key={room.room} aria-label={room.room} className="space-y-3 rounded-control bg-surface p-4 md:p-6">
-                  <h3 className="font-big text-section">{room.room}</h3>
+            {rooms.map((room, idx) => (
+              <section key={room.room} aria-label={room.room} className="space-y-3 py-4">
+                <h3 className="font-big text-section">{room.room}</h3>
                   <PickRow label={`${room.room} condition`}>
                     {(['Good', 'Fair', 'Needs Repair'] as RoomCondition['condition'][]).map((c) => (
                       <Pick
@@ -253,7 +254,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
                     </label>
 
                     <label className={buttonClass('secondary', fileLabelClass)}>
-                      <span>{room.photo_data_url ? 'Photo Added' : 'Add Photo'}</span>
+                      <span>{room.photo_data_url ? 'Photo added' : 'Add photo'}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -273,14 +274,13 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
                       className="h-24 w-auto max-w-full rounded-control object-cover"
                     />
                   )}
-                </section>
-              ))}
-            </div>
+              </section>
+            ))}
 
-            <div className="mt-6 space-y-4">
+            <div className="space-y-4 pt-4">
               <div>
                 <label htmlFor="inspection-signature" className={labelClass}>
-                  Resident Electronic Signature
+                  Resident electronic signature
                 </label>
                 <input
                   id="inspection-signature"
@@ -303,7 +303,9 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
                 disabled={photosLoading > 0}
                 className={buttonClass('primary', 'w-full')}
               >
-                {photosLoading > 0 ? 'Adding photo…' : `Submit ${inspectionType} checklist`}
+                {photosLoading > 0
+                  ? 'Adding photo…'
+                  : `Submit ${inspectionType === 'Move-In' ? 'move-in' : 'move-out'} checklist`}
               </button>
             </div>
           </form>
@@ -314,7 +316,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
           <form
             onSubmit={handleVacateSubmit}
             key={vacateShake}
-            className={`mt-8 space-y-4 ${vacateError ? 'animate-gentle-shake' : ''}`}
+            className={`panel mt-8 space-y-4 p-4 md:p-6 ${vacateError ? 'animate-gentle-shake' : ''}`}
           >
             <div>
               <h2 className="text-section">30-Day Notice to Vacate, Unit {unit.unit_number}</h2>
@@ -326,7 +328,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
             <div>
               <label htmlFor="vacate-date-input" className={labelClass}>
-                Planned Move-Out Date
+                Planned move-out date
               </label>
               <input
                 id="vacate-date-input"
@@ -344,7 +346,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
             <div>
               <label htmlFor="vacate-forwarding-input" className={labelClass}>
-                Forwarding Address (Security Deposit)
+                Forwarding address (security deposit)
               </label>
               <input
                 id="vacate-forwarding-input"
@@ -364,7 +366,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
             <div>
               <label htmlFor="vacate-reason-input" className={labelClass}>
-                Reason / Notes (Optional)
+                Reason or notes (optional)
               </label>
               <textarea
                 id="vacate-reason-input"
@@ -389,10 +391,10 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
           <form
             onSubmit={handleApplicationSubmit}
             key={appShake}
-            className={`mt-8 space-y-4 ${appError ? 'animate-gentle-shake' : ''}`}
+            className={`panel mt-8 space-y-4 p-4 md:p-6 ${appError ? 'animate-gentle-shake' : ''}`}
           >
             <div>
-              <h2 className="text-section">Online Rental Application</h2>
+              <h2 className="text-section">Rental application</h2>
               <p className="mt-1 text-label text-subtext">
                 Saves your details to the owner’s review list. For an attachment, only the file name
                 is saved, not the file.
@@ -402,7 +404,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
               <div className="min-w-0 sm:col-span-2">
                 <label htmlFor="app-unit-select" className={labelClass}>
-                  Desired Unit
+                  Desired unit
                 </label>
                 <select
                   id="app-unit-select"
@@ -421,7 +423,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
               <div className="min-w-0">
                 <label htmlFor="app-movein-input" className={labelClass}>
-                  Desired Move-In Date
+                  Desired move-in date
                 </label>
                 <input
                   id="app-movein-input"
@@ -435,7 +437,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
               <div className="min-w-0">
                 <label htmlFor="app-name-input" className={labelClass}>
-                  Full Name
+                  Full name
                 </label>
                 <input
                   id="app-name-input"
@@ -455,7 +457,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
               <div className="min-w-0">
                 <label htmlFor="app-email-input" className={labelClass}>
-                  Email Address
+                  Email address
                 </label>
                 <input
                   id="app-email-input"
@@ -492,7 +494,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
               <div className="min-w-0">
                 <label htmlFor="app-employer-input" className={labelClass}>
-                  Current Employer
+                  Current employer
                 </label>
                 <input
                   id="app-employer-input"
@@ -508,7 +510,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
 
               <div className="min-w-0">
                 <label htmlFor="app-income-input" className={labelClass}>
-                  Gross Monthly Income (USD)
+                  Gross monthly income (USD)
                 </label>
                 <input
                   id="app-income-input"
@@ -528,7 +530,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
               </div>
 
               <div className="min-w-0 sm:col-span-2">
-                <span className={labelClass}>Paystubs / Photo ID</span>
+                <span className={labelClass}>Paystubs or photo ID</span>
                 <label className={buttonClass('secondary', `w-full min-w-0 ${fileLabelClass}`)}>
                   <span className="truncate">{appDocName || 'Attach a file'}</span>
                   <input
