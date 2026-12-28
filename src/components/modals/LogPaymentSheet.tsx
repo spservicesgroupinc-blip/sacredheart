@@ -1,7 +1,9 @@
 import React, {useMemo, useState} from 'react';
-import {Check, DollarSign, X} from 'lucide-react';
 import {Lease, LedgerEntryType, PaymentMethod, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
+import {buttonClass, inputClass, labelClass, Line, Pick} from '../ui/controls';
+import {money} from '../ui/format';
+import {Sheet} from '../ui/Sheet';
 
 interface LogPaymentSheetProps {
   units: PropertyUnit[];
@@ -56,7 +58,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
     setError('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent, close: () => void) => {
     e.preventDefault();
     const numeric = Number(amount);
     if (!leaseId) {
@@ -79,156 +81,103 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
       notes: notes.trim() || `${method} ${entryType.toLowerCase()} logged by owner`,
       receipt_url: entryType === 'Payment' ? `#rcpt-${Date.now()}` : '',
     });
-    onClose();
+    close();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="log-payment-title"
+    <Sheet
+      title="Log Ledger Entry"
+      subtitle="Adds one line to the rent ledger"
+      closeLabel="Close payment sheet"
+      onClose={onClose}
     >
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1E293B] border-t sm:border border-slate-200 dark:border-[#2B3952] animate-sheet-up max-h-[92vh] flex flex-col">
-        <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mt-3 sm:hidden" />
-
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-[#2B3952]">
+      {(close) => (
+        <form onSubmit={(e) => handleSubmit(e, close)} className="space-y-6 pt-4">
           <div>
-            <h2
-              id="log-payment-title"
-              className="text-lg font-semibold text-slate-900 dark:text-slate-50"
-            >
-              Log Ledger Entry
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Appends directly to Rent_Ledger
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close payment sheet"
-            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-[10px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 spring-transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
-          <div>
-            <label
-              htmlFor="payment-lease-select"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-            >
+            <label htmlFor="payment-lease-select" className={labelClass}>
               Unit & Tenant
             </label>
             <select
               id="payment-lease-select"
               value={leaseId}
               onChange={(e) => handleLeaseChange(e.target.value)}
-              className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className={inputClass()}
             >
               {leases.map((lease) => {
                 const unit = units.find((u) => u.unit_id === lease.unit_id);
                 const bal = calculateLeaseBalance(lease.lease_id, ledger);
                 return (
                   <option key={lease.lease_id} value={lease.lease_id}>
-                    Unit {unit?.unit_number ?? lease.unit_id} — {lease.tenant_name} (Bal: $
+                    Unit {unit?.unit_number ?? lease.unit_id}, {lease.tenant_name} (owes $
                     {bal.toLocaleString()})
                   </option>
                 );
               })}
             </select>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Current Balance Due</span>
-              <span
-                className={`font-mono-num font-semibold ${
-                  selectedBalance > 0
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                ${selectedBalance.toLocaleString('en-US', {minimumFractionDigits: 2})}
-              </span>
-            </div>
+            <dl>
+              <Line label="Current Balance Due">
+                <span className={selectedBalance > 0 ? 'text-danger' : 'text-success'}>
+                  {money(selectedBalance)}
+                </span>
+              </Line>
+            </dl>
           </div>
 
-          <div>
-            <span className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+          <div role="group" aria-labelledby="entry-type-label">
+            <span id="entry-type-label" className={labelClass}>
               Entry Type
             </span>
-            <div className="grid grid-cols-4 gap-1.5 p-1 rounded-[10px] bg-slate-100 dark:bg-[#151E31]">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {ENTRY_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setEntryType(t)}
-                  className={`min-h-[40px] rounded-[8px] text-xs font-medium whitespace-nowrap spring-transition ${
-                    entryType === t
-                      ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                  }`}
-                >
+                <Pick key={t} active={entryType === t} onClick={() => setEntryType(t)}>
                   {t}
-                </button>
+                </Pick>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4">
             <div key={shakeKey} className={error ? 'animate-gentle-shake' : ''}>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="payment-amount-input"
-                  className="text-sm font-medium text-slate-700 dark:text-slate-300"
-                >
-                  Amount (USD)
-                </label>
-                {selectedBalance > 0 && entryType === 'Payment' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAmount(String(selectedBalance));
-                      setError('');
-                    }}
-                    className="text-xs font-medium text-teal-700 dark:text-teal-300 hover:underline"
-                  >
-                    Fill ${selectedBalance.toLocaleString()}
-                  </button>
-                )}
-              </div>
-              <div className="relative">
-                <DollarSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="payment-amount-input"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(e.target.value);
-                    if (error) setError('');
-                  }}
-                  className={`w-full min-h-[46px] rounded-[10px] border bg-slate-50 dark:bg-[#151E31] pl-9 pr-3.5 font-mono-num text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 ${
-                    error
-                      ? 'border-red-500 focus:ring-red-500'
-                      : 'border-slate-200 dark:border-[#2B3952] focus:ring-teal-500'
-                  }`}
-                />
-              </div>
+              <label htmlFor="payment-amount-input" className={labelClass}>
+                Amount (USD)
+              </label>
+              <input
+                id="payment-amount-input"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={amount}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'payment-error' : undefined}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  if (error) setError('');
+                }}
+                className={`${inputClass(Boolean(error))} money`}
+              />
               {error && (
-                <p role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                <p id="payment-error" role="alert" className="mt-1 text-meta font-medium text-danger">
                   {error}
                 </p>
+              )}
+              {selectedBalance > 0 && entryType === 'Payment' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmount(String(selectedBalance));
+                    setError('');
+                  }}
+                  className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium text-accent"
+                >
+                  Fill ${selectedBalance.toLocaleString()}
+                </button>
               )}
             </div>
 
             <div>
-              <label
-                htmlFor="payment-date-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
+              <label htmlFor="payment-date-input" className={labelClass}>
                 Date
               </label>
               <input
@@ -236,70 +185,50 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 font-mono-num text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className={inputClass()}
               />
             </div>
           </div>
 
           {(entryType === 'Payment' || entryType === 'Credit') && (
-            <div>
-              <span className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+            <div role="group" aria-labelledby="payment-method-label">
+              <span id="payment-method-label" className={labelClass}>
                 Payment Method
               </span>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {METHODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMethod(m)}
-                    className={`min-h-[44px] rounded-[10px] border text-sm font-medium spring-transition active:scale-[0.97] ${
-                      method === m
-                        ? 'border-[#0F766E] dark:border-[#14B8A6] bg-teal-50 dark:bg-teal-500/15 text-[#0F766E] dark:text-teal-300'
-                        : 'border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#151E31] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                  >
+                  <Pick key={m} active={method === m} onClick={() => setMethod(m)}>
                     {m}
-                  </button>
+                  </Pick>
                 ))}
               </div>
             </div>
           )}
 
           <div>
-            <label
-              htmlFor="payment-notes-input"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-            >
+            <label htmlFor="payment-notes-input" className={labelClass}>
               Notes (Optional)
             </label>
             <input
               id="payment-notes-input"
               type="text"
-              placeholder="e.g., Check #451 or Zelle confirmation ref"
+              placeholder="Check #451"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              className={inputClass()}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[48px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-[0.97] spring-transition"
-            >
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={close} className={buttonClass('secondary')}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="min-h-[48px] rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white dark:text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 active:scale-[0.97] spring-transition"
-            >
-              <Check className="w-4 h-4" />
-              <span>Save to Ledger</span>
+            <button type="submit" className={buttonClass()}>
+              Save to Ledger
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      )}
+    </Sheet>
   );
 };

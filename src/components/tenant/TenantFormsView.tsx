@@ -8,6 +8,8 @@ import {
   RoomCondition,
   VacateNotice,
 } from '../../types/pm';
+import {buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {day, dollars} from '../ui/format';
 
 interface TenantFormsViewProps {
   unit: PropertyUnit;
@@ -28,6 +30,25 @@ const DEFAULT_ROOMS: RoomCondition[] = [
   {room: 'Primary Bedroom', condition: 'Good', notes: ''},
   {room: 'Bathroom', condition: 'Good', notes: ''},
 ];
+
+const fileLabelClass =
+  'shrink-0 cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent';
+
+const FormMessage: React.FC<{error: string; feedback: string}> = ({error, feedback}) => (
+  <>
+    {error && (
+      <p role="alert" className="text-label font-medium text-danger">
+        {error}
+      </p>
+    )}
+    {feedback && (
+      <p role="status" className="flex items-start gap-2 text-label font-medium text-success">
+        <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <span>{feedback}</span>
+      </p>
+    )}
+  </>
+);
 
 export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   unit,
@@ -95,7 +116,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     });
     setInspectionError('');
     setInspectionFeedback(
-      `${inspectionType} Condition Checklist saved with timestamped room records and sent to Owner Dashboard.`,
+      `${inspectionType} Condition Checklist saved to the owner’s view. No message was sent.`,
     );
     setRooms(DEFAULT_ROOMS);
   };
@@ -117,7 +138,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
     });
     setVacateError('');
     setVacateFeedback(
-      `Notice to Vacate logged for ${moveOutDate}. Management has been notified automatically.`,
+      `Notice to Vacate saved for ${day(moveOutDate)}. Management was not notified, so tell them directly too.`,
     );
     setMoveOutDate('');
     setForwardingAddress('');
@@ -144,7 +165,7 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
       document_preview_url: '',
     });
     setAppError('');
-    setAppFeedback(`Application submitted for ${appUnitId} and added to Owner review queue.`);
+    setAppFeedback(`Application for ${appUnitId} saved to the owner’s review list. No message was sent.`);
     setAppName('');
     setAppEmail('');
     setAppPhone('');
@@ -154,468 +175,374 @@ export const TenantFormsView: React.FC<TenantFormsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Self-Service Resident & Prospect Forms
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          Online Forms & Checklists
-        </h1>
-      </div>
+    <Page title="Online Forms & Checklists" subtitle="For residents and applicants">
+      <div className="max-w-2xl pb-8">
+        <PickRow label="Choose a form">
+          {(
+            [
+              ['inspection', 'Move Checklist', ClipboardCheck],
+              ['vacate', 'Notice to Vacate', LogOut],
+              ['application', 'Rental App', UserPlus],
+            ] as [ActiveFormTab, string, typeof ClipboardCheck][]
+          ).map(([key, label, Icon]) => (
+            <Pick key={key} active={activeTab === key} onClick={() => setActiveTab(key)}>
+              <Icon className="hidden size-5 shrink-0 sm:inline" aria-hidden="true" />
+              {label}
+            </Pick>
+          ))}
+        </PickRow>
 
-      {/* Form Selector Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[10px] bg-slate-200/70 dark:bg-[#151E31]">
-        {(
-          [
-            ['inspection', 'Move Checklist', ClipboardCheck],
-            ['vacate', 'Notice to Vacate', LogOut],
-            ['application', 'Rental App', UserPlus],
-          ] as [ActiveFormTab, string, typeof ClipboardCheck][]
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setActiveTab(key)}
-            className={`min-h-[44px] px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap spring-transition ${
-              activeTab === key
-                ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-50 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <Icon className="w-4 h-4 shrink-0 hidden sm:inline" />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Form 1: Move-In / Move-Out Condition Checklist */}
-      {activeTab === 'inspection' && (
-        <form
-          onSubmit={handleInspectionSubmit}
-          className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-[#2B3952]">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                Room-by-Room Condition Checklist
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Capture timestamped room photos directly from your smartphone camera
-              </p>
+        {/* Form 1: Move-In / Move-Out Condition Checklist */}
+        {activeTab === 'inspection' && (
+          <form onSubmit={handleInspectionSubmit} className="mt-8">
+            <h2 className="text-section">Room-by-Room Condition Checklist</h2>
+            <p className="mt-1 text-label text-subtext">
+              Note the condition of each room and add a photo from your phone.
+            </p>
+            <div className="mt-4">
+              <PickRow label="Checklist type">
+                {(['Move-In', 'Move-Out'] as const).map((t) => (
+                  <Pick key={t} active={inspectionType === t} onClick={() => setInspectionType(t)}>
+                    {t}
+                  </Pick>
+                ))}
+              </PickRow>
             </div>
-            <div className="flex items-center gap-1 p-1 rounded-[10px] bg-slate-100 dark:bg-[#151E31]">
-              {(['Move-In', 'Move-Out'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setInspectionType(t)}
-                  className={`min-h-[38px] px-3 rounded-[8px] text-xs font-medium spring-transition ${
-                    inspectionType === t
-                      ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-50 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          <div className="divide-y divide-slate-200 dark:divide-[#2B3952]">
-            {rooms.map((room, idx) => (
-              <div key={room.room} className="py-4 first:pt-0 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {room.room}
-                  </span>
-                  <div className="flex items-center gap-1.5">
+            <div className="mt-4 divide-y divide-hairline border-y border-hairline">
+              {rooms.map((room, idx) => (
+                <section key={room.room} aria-label={room.room} className="space-y-3 py-6">
+                  <h3 className="text-label">{room.room}</h3>
+                  <PickRow label={`${room.room} condition`}>
                     {(['Good', 'Fair', 'Needs Repair'] as RoomCondition['condition'][]).map((c) => (
-                      <button
+                      <Pick
                         key={c}
-                        type="button"
+                        active={room.condition === c}
                         onClick={() =>
                           setRooms((prev) =>
                             prev.map((item, i) => (i === idx ? {...item, condition: c} : item)),
                           )
                         }
-                        className={`min-h-[36px] px-2.5 rounded-[8px] border text-xs font-medium spring-transition ${
-                          room.condition === c
-                            ? 'border-[#0F766E] dark:border-[#14B8A6] bg-teal-50 dark:bg-teal-500/15 text-[#0F766E] dark:text-teal-300'
-                            : 'border-slate-200 dark:border-[#2B3952] text-slate-600 dark:text-slate-400'
-                        }`}
                       >
                         {c}
-                      </button>
+                      </Pick>
                     ))}
+                  </PickRow>
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <label className="min-w-0 flex-1">
+                      <span className={labelClass}>Notes</span>
+                      <input
+                        type="text"
+                        aria-label={`${room.room} condition notes`}
+                        placeholder="Scuffs, fixtures, appliances"
+                        value={room.notes}
+                        onChange={(e) =>
+                          setRooms((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? {...item, notes: e.target.value} : item,
+                            ),
+                          )
+                        }
+                        className={inputClass()}
+                      />
+                    </label>
+
+                    <label className={buttonClass('secondary', fileLabelClass)}>
+                      <Camera className="size-5 shrink-0" aria-hidden="true" />
+                      <span>{room.photo_data_url ? 'Photo Added' : 'Add Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        aria-label={`${room.room} photo`}
+                        className="sr-only"
+                        onChange={(e) => handleRoomPhoto(idx, e.target.files?.[0])}
+                      />
+                    </label>
                   </div>
-                </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <input
-                    type="text"
-                    aria-label={`${room.room} condition notes`}
-                    placeholder={`Notes for ${room.room} (scuffs, fixtures, appliances)...`}
-                    value={room.notes}
-                    onChange={(e) =>
-                      setRooms((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? {...item, notes: e.target.value} : item,
-                        ),
-                      )
-                    }
-                    className="flex-1 min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 text-sm"
-                  />
-
-                  <label className="min-h-[44px] px-3.5 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
-                    <Camera className="w-4 h-4" />
-                    <span>{room.photo_data_url ? 'Photo Added' : 'Add Photo'}</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="sr-only"
-                      onChange={(e) => handleRoomPhoto(idx, e.target.files?.[0])}
+                  {room.photo_data_url && (
+                    <img
+                      src={room.photo_data_url}
+                      alt={`${room.room} inspection preview`}
+                      referrerPolicy="no-referrer"
+                      className="h-24 w-auto max-w-full rounded-control object-cover"
                     />
-                  </label>
-                </div>
-
-                {room.photo_data_url && (
-                  <img
-                    src={room.photo_data_url}
-                    alt={`${room.room} inspection preview`}
-                    referrerPolicy="no-referrer"
-                    className="h-24 w-auto rounded-lg object-cover border border-slate-200 dark:border-[#2B3952]"
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="pt-2 border-t border-slate-200 dark:border-[#2B3952] space-y-3">
-            <div>
-              <label
-                htmlFor="inspection-signature"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Resident Electronic Signature
-              </label>
-              <input
-                id="inspection-signature"
-                type="text"
-                value={signature}
-                onChange={(e) => {
-                  setSignature(e.target.value);
-                  setInspectionError('');
-                }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-              />
+                  )}
+                </section>
+              ))}
             </div>
 
-            {inspectionError && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                {inspectionError}
-              </p>
-            )}
-            {inspectionFeedback && (
-              <div
-                role="status"
-                className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{inspectionFeedback}</span>
+            <div className="mt-6 space-y-4">
+              <div>
+                <label htmlFor="inspection-signature" className={labelClass}>
+                  Resident Electronic Signature
+                </label>
+                <input
+                  id="inspection-signature"
+                  name="signature"
+                  type="text"
+                  autoComplete="name"
+                  aria-invalid={inspectionError ? true : undefined}
+                  value={signature}
+                  onChange={(e) => {
+                    setSignature(e.target.value);
+                    setInspectionError('');
+                  }}
+                  className={inputClass(Boolean(inspectionError))}
+                />
               </div>
-            )}
 
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:text-slate-950 text-white text-sm font-semibold active:scale-[0.98] spring-transition"
-            >
-              Submit {inspectionType} Checklist
-            </button>
-          </div>
-        </form>
-      )}
+              <FormMessage error={inspectionError} feedback={inspectionFeedback} />
+              <button type="submit" className={buttonClass('primary', 'w-full')}>
+                Submit {inspectionType} Checklist
+              </button>
+            </div>
+          </form>
+        )}
 
-      {/* Form 2: Notice to Vacate */}
-      {activeTab === 'vacate' && (
-        <form
-          onSubmit={handleVacateSubmit}
-          key={vacateShake}
-          className={`rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4 ${
-            vacateError ? 'animate-gentle-shake' : ''
-          }`}
-        >
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-              30-Day Notice to Vacate — Unit {unit.unit_number}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Logs your move-out date directly to management and schedules deposit return details.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Form 2: Notice to Vacate */}
+        {activeTab === 'vacate' && (
+          <form
+            onSubmit={handleVacateSubmit}
+            key={vacateShake}
+            className={`mt-8 space-y-4 ${vacateError ? 'animate-gentle-shake' : ''}`}
+          >
             <div>
-              <label
-                htmlFor="vacate-date-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
+              <h2 className="text-section">30-Day Notice to Vacate, Unit {unit.unit_number}</h2>
+              <p className="mt-1 text-label text-subtext">
+                Saves your move-out date and forwarding address to the owner’s view. It does not
+                notify management yet.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="vacate-date-input" className={labelClass}>
                 Planned Move-Out Date
               </label>
               <input
                 id="vacate-date-input"
+                name="move-out-date"
                 type="date"
+                aria-invalid={vacateError && !moveOutDate ? true : undefined}
                 value={moveOutDate}
                 onChange={(e) => {
                   setMoveOutDate(e.target.value);
                   setVacateError('');
                 }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 font-mono-num text-sm"
+                className={inputClass(Boolean(vacateError && !moveOutDate))}
               />
             </div>
 
             <div>
-              <label
-                htmlFor="vacate-forwarding-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
+              <label htmlFor="vacate-forwarding-input" className={labelClass}>
                 Forwarding Address (Security Deposit)
               </label>
               <input
                 id="vacate-forwarding-input"
+                name="forwarding-address"
                 type="text"
+                autoComplete="street-address"
                 placeholder="123 New Street, City, State ZIP"
+                aria-invalid={vacateError && !forwardingAddress.trim() ? true : undefined}
                 value={forwardingAddress}
                 onChange={(e) => {
                   setForwardingAddress(e.target.value);
                   setVacateError('');
                 }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
+                className={inputClass(Boolean(vacateError && !forwardingAddress.trim()))}
               />
             </div>
-          </div>
 
-          <div>
-            <label
-              htmlFor="vacate-reason-input"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Reason / Notes (Optional)
-            </label>
-            <textarea
-              id="vacate-reason-input"
-              rows={3}
-              placeholder="e.g., Relocating for work..."
-              value={vacateReason}
-              onChange={(e) => setVacateReason(e.target.value)}
-              className="w-full rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] p-3.5 text-sm"
-            />
-          </div>
-
-          {vacateError && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-              {vacateError}
-            </p>
-          )}
-          {vacateFeedback && (
-            <div
-              role="status"
-              className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{vacateFeedback}</span>
+            <div>
+              <label htmlFor="vacate-reason-input" className={labelClass}>
+                Reason / Notes (Optional)
+              </label>
+              <textarea
+                id="vacate-reason-input"
+                name="reason"
+                rows={3}
+                placeholder="e.g., Relocating for work"
+                value={vacateReason}
+                onChange={(e) => setVacateReason(e.target.value)}
+                className={inputClass()}
+              />
             </div>
-          )}
 
-          <button
-            type="submit"
-            className="w-full min-h-[48px] rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:text-slate-950 text-white text-sm font-semibold active:scale-[0.98] spring-transition"
+            <FormMessage error={vacateError} feedback={vacateFeedback} />
+            <button type="submit" className={buttonClass('primary', 'w-full')}>
+              Submit Notice to Vacate
+            </button>
+          </form>
+        )}
+
+        {/* Form 3: Online Rental Application */}
+        {activeTab === 'application' && (
+          <form
+            onSubmit={handleApplicationSubmit}
+            key={appShake}
+            className={`mt-8 space-y-4 ${appError ? 'animate-gentle-shake' : ''}`}
           >
-            Submit Notice to Vacate
-          </button>
-        </form>
-      )}
-
-      {/* Form 3: Online Rental Application */}
-      {activeTab === 'application' && (
-        <form
-          onSubmit={handleApplicationSubmit}
-          key={appShake}
-          className={`rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4 ${
-            appError ? 'animate-gentle-shake' : ''
-          }`}
-        >
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-              Online Rental Application
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Saves applicant profile to PM_Database and attaches income/ID verification.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label
-                htmlFor="app-unit-select"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Desired Unit
-              </label>
-              <select
-                id="app-unit-select"
-                value={appUnitId}
-                onChange={(e) => setAppUnitId(e.target.value)}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-              >
-                {(vacantUnits.length > 0 ? vacantUnits : [unit]).map((u) => (
-                  <option key={u.unit_id} value={u.unit_id}>
-                    {u.property_name} — Unit {u.unit_number} (${u.monthly_rent.toLocaleString()}/mo)
-                  </option>
-                ))}
-              </select>
+              <h2 className="text-section">Online Rental Application</h2>
+              <p className="mt-1 text-label text-subtext">
+                Saves your details to the owner’s review list. For an attachment, only the file name
+                is saved, not the file.
+              </p>
             </div>
 
-            <div>
-              <label
-                htmlFor="app-movein-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Desired Move-In Date
-              </label>
-              <input
-                id="app-movein-input"
-                type="date"
-                value={appMoveIn}
-                onChange={(e) => setAppMoveIn(e.target.value)}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 font-mono-num text-sm"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+              <div className="min-w-0 sm:col-span-2">
+                <label htmlFor="app-unit-select" className={labelClass}>
+                  Desired Unit
+                </label>
+                <select
+                  id="app-unit-select"
+                  name="unit"
+                  value={appUnitId}
+                  onChange={(e) => setAppUnitId(e.target.value)}
+                  className={inputClass()}
+                >
+                  {(vacantUnits.length > 0 ? vacantUnits : [unit]).map((u) => (
+                    <option key={u.unit_id} value={u.unit_id}>
+                      {u.property_name}, Unit {u.unit_number} ({dollars(u.monthly_rent)}/mo)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-movein-input" className={labelClass}>
+                  Desired Move-In Date
+                </label>
+                <input
+                  id="app-movein-input"
+                  name="move-in-date"
+                  type="date"
+                  value={appMoveIn}
+                  onChange={(e) => setAppMoveIn(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-name-input" className={labelClass}>
+                  Full Name
+                </label>
+                <input
+                  id="app-name-input"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Alex Morgan"
+                  aria-invalid={appError && !appName.trim() ? true : undefined}
+                  value={appName}
+                  onChange={(e) => {
+                    setAppName(e.target.value);
+                    setAppError('');
+                  }}
+                  className={inputClass(Boolean(appError && !appName.trim()))}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-email-input" className={labelClass}>
+                  Email Address
+                </label>
+                <input
+                  id="app-email-input"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="alex@example.com"
+                  aria-invalid={appError && !appEmail.trim() ? true : undefined}
+                  value={appEmail}
+                  onChange={(e) => {
+                    setAppEmail(e.target.value);
+                    setAppError('');
+                  }}
+                  className={inputClass(Boolean(appError && !appEmail.trim()))}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-phone-input" className={labelClass}>
+                  Phone
+                </label>
+                <input
+                  id="app-phone-input"
+                  name="tel"
+                  type="tel"
+                  autoComplete="tel"
+                  aria-label="Applicant phone number"
+                  placeholder="(512) 555-0199"
+                  value={appPhone}
+                  onChange={(e) => setAppPhone(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-employer-input" className={labelClass}>
+                  Current Employer
+                </label>
+                <input
+                  id="app-employer-input"
+                  name="organization"
+                  type="text"
+                  autoComplete="organization"
+                  placeholder="Company name"
+                  value={appEmployer}
+                  onChange={(e) => setAppEmployer(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label htmlFor="app-income-input" className={labelClass}>
+                  Gross Monthly Income (USD)
+                </label>
+                <input
+                  id="app-income-input"
+                  name="monthly-income"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  placeholder="5500"
+                  aria-invalid={appError && !(Number(appIncome) > 0) ? true : undefined}
+                  value={appIncome}
+                  onChange={(e) => {
+                    setAppIncome(e.target.value);
+                    setAppError('');
+                  }}
+                  className={inputClass(Boolean(appError && !(Number(appIncome) > 0)))}
+                />
+              </div>
+
+              <div className="min-w-0 sm:col-span-2">
+                <span className={labelClass}>Paystubs / Photo ID</span>
+                <label className={buttonClass('secondary', `w-full min-w-0 ${fileLabelClass}`)}>
+                  <FileUp className="size-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{appDocName || 'Attach a file'}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    aria-label="Attach paystubs or photo ID"
+                    className="sr-only"
+                    onChange={(e) => setAppDocName(e.target.files?.[0]?.name ?? '')}
+                  />
+                </label>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="app-name-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Full Name
-              </label>
-              <input
-                id="app-name-input"
-                type="text"
-                placeholder="Alex Morgan"
-                value={appName}
-                onChange={(e) => {
-                  setAppName(e.target.value);
-                  setAppError('');
-                }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="app-email-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Email Address
-              </label>
-              <input
-                id="app-email-input"
-                type="email"
-                placeholder="alex@example.com"
-                value={appEmail}
-                onChange={(e) => {
-                  setAppEmail(e.target.value);
-                  setAppError('');
-                }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="app-employer-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Current Employer
-              </label>
-              <input
-                id="app-employer-input"
-                type="text"
-                placeholder="Company name"
-                value={appEmployer}
-                onChange={(e) => setAppEmployer(e.target.value)}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="app-income-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Gross Monthly Income (USD)
-              </label>
-              <input
-                id="app-income-input"
-                type="number"
-                min="0"
-                placeholder="5500"
-                value={appIncome}
-                onChange={(e) => {
-                  setAppIncome(e.target.value);
-                  setAppError('');
-                }}
-                className="w-full min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 font-mono-num text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="min-h-[44px] px-4 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer">
-              <FileUp className="w-4 h-4" />
-              <span>{appDocName || 'Attach Paystubs / Photo ID'}</span>
-              <input
-                type="file"
-                accept="image/*,.pdf"
-                className="sr-only"
-                onChange={(e) => setAppDocName(e.target.files?.[0]?.name ?? '')}
-              />
-            </label>
-            <input
-              type="tel"
-              aria-label="Applicant phone number"
-              placeholder="Phone (512) 555-0199"
-              value={appPhone}
-              onChange={(e) => setAppPhone(e.target.value)}
-              className="min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 text-sm"
-            />
-          </div>
-
-          {appError && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-              {appError}
-            </p>
-          )}
-          {appFeedback && (
-            <div
-              role="status"
-              className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{appFeedback}</span>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="w-full min-h-[48px] rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:text-slate-950 text-white text-sm font-semibold active:scale-[0.98] spring-transition"
-          >
-            Submit Rental Application
-          </button>
-        </form>
-      )}
-    </div>
+            <FormMessage error={appError} feedback={appFeedback} />
+            <button type="submit" className={buttonClass('primary', 'w-full')}>
+              Submit Rental Application
+            </button>
+          </form>
+        )}
+      </div>
+    </Page>
   );
 };

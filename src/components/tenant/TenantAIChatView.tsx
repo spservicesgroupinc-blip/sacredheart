@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {AlertTriangle, Camera, Loader2, Send, Wrench, X} from 'lucide-react';
 import {
   AITriageResult,
@@ -9,6 +9,7 @@ import {
   Vendor,
 } from '../../types/pm';
 import {matchVendorForTrade} from '../../lib/pmEngine';
+import {buttonClass, inputClass, Line, Page, PickRow} from '../ui/controls';
 
 interface TenantAIChatViewProps {
   unit: PropertyUnit;
@@ -75,6 +76,13 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const threadEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    threadEndRef.current?.scrollIntoView({block: 'end', behavior: calm ? 'auto' : 'smooth'});
+  }, [messages.length, loading, error]);
 
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -172,47 +180,39 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-11.5rem)] lg:h-[calc(100vh-8rem)] max-h-[820px]">
-      <div className="pb-4 border-b border-slate-200 dark:border-[#2B3952]">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Unit {unit.unit_number} · Lease-Aware Q&A & Photo Maintenance Triage
-        </p>
-        <h1 className="mt-0.5 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          AI Maintenance & Lease Assistant
-        </h1>
-      </div>
-
-      {/* Chat Thread */}
-      <div className="flex-1 overflow-y-auto py-5 space-y-4">
+    <Page
+      title="AI Maintenance & Lease Assistant"
+      subtitle={`Lease questions and photo repair help for Unit ${unit.unit_number}`}
+    >
+      <div className="max-w-3xl space-y-4 pb-8">
         {messages.length === 0 && (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 space-y-2">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Hi {lease.tenant_name.split(' ')[0]} — how can I help with Unit {unit.unit_number}?
-              </p>
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Ask any question about your lease terms, or snap a photo of a leak, broken outlet,
-                or thermostat for instant troubleshooting and contractor dispatch.
+          <div className="space-y-6">
+            <div className="border-y border-hairline py-4">
+              <h2 className="text-section">
+                Hi {lease.tenant_name.split(' ')[0]}, how can I help with Unit {unit.unit_number}?
+              </h2>
+              <p className="mt-2 text-copy">
+                Ask any question about your lease terms, or snap a photo of a leak, broken outlet, or
+                thermostat for troubleshooting steps. A repair becomes a ticket for the owner to
+                approve.
               </p>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Quick Demo Questions
-              </p>
-              <div className="flex flex-wrap gap-2">
+            <div>
+              <p className="mb-1 text-label font-medium text-heading">Quick demo questions</p>
+              <PickRow label="Quick demo questions">
                 {QUICK_PROMPTS.map((q) => (
                   <button
                     key={q}
                     type="button"
                     disabled={loading}
                     onClick={() => sendMessage(q)}
-                    className="min-h-[42px] px-3.5 py-2 rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0F766E] dark:hover:border-[#2DD4BF] active:scale-[0.98] spring-transition"
+                    className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-control bg-surface px-3 text-label font-medium whitespace-nowrap text-body hover:bg-neutral"
                   >
                     {q}
                   </button>
                 ))}
-              </div>
+              </PickRow>
             </div>
           </div>
         )}
@@ -224,60 +224,58 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
           return (
             <div
               key={msg.id}
-              className={`flex flex-col ${isTenant ? 'items-end' : 'items-start'} space-y-2`}
+              className={`flex flex-col gap-2 ${isTenant ? 'items-end' : 'items-start'}`}
             >
+              {isEmergency && (
+                <div
+                  role="alert"
+                  className="w-full rounded-control border border-danger bg-danger-soft p-4 text-danger sm:max-w-[80%]"
+                >
+                  <p className="flex items-center gap-2 text-label font-semibold">
+                    <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
+                    Shut it off first
+                  </p>
+                  <p className="mt-1 text-copy">
+                    {msg.triage?.shutoffInstructions || unit.shutoff_valve_location}
+                  </p>
+                  <p className="mt-2 text-label font-medium">
+                    Then call your landlord. This app has not alerted anyone.
+                  </p>
+                </div>
+              )}
+
               <div
-                className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
+                className={`max-w-[88%] min-w-0 rounded-control px-4 py-3 text-copy break-words sm:max-w-[80%] ${
                   isTenant
-                    ? 'bg-[#0F766E] dark:bg-[#14B8A6] text-white dark:text-slate-950'
-                    : 'bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] text-slate-800 dark:text-slate-100'
+                    ? 'bg-neutral text-heading'
+                    : 'border border-hairline bg-surface text-body'
                 }`}
               >
+                <p className="sr-only">{isTenant ? 'You said' : 'Assistant said'}</p>
                 {msg.photoDataUrl && (
                   <img
                     src={msg.photoDataUrl}
                     alt="Uploaded maintenance issue"
                     referrerPolicy="no-referrer"
-                    className="mb-2.5 max-h-48 rounded-xl object-cover"
+                    className="mb-3 max-h-48 max-w-full rounded-control object-cover"
                   />
                 )}
                 <p className="whitespace-pre-line">{msg.text}</p>
-                <p
-                  className={`mt-1.5 text-[11px] font-mono-num ${
-                    isTenant ? 'text-teal-100 dark:text-slate-800' : 'text-slate-400'
-                  }`}
-                >
-                  {msg.timestamp}
-                </p>
+                <p className="money mt-1 text-meta text-subtext">{msg.timestamp}</p>
               </div>
 
-              {/* Emergency Escalation Callout */}
-              {isEmergency && (
-                <div
-                  role="alert"
-                  className="max-w-[88%] sm:max-w-[78%] rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 p-4 space-y-1.5 text-xs"
-                >
-                  <p className="font-semibold text-red-800 dark:text-red-300 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Emergency Owner Alert Sent · Shutoff Location</span>
-                  </p>
-                  <p className="text-red-700 dark:text-red-200">
-                    {msg.triage?.shutoffInstructions || unit.shutoff_valve_location}
-                  </p>
-                </div>
-              )}
-
-              {/* Automatic Ticket Logged Summary */}
               {msg.createdTicketId && (
-                <div className="max-w-[88%] sm:max-w-[78%] rounded-xl border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-4 py-3 text-xs space-y-1">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                    <Wrench className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF]" />
-                    <span>Work Order Logged: {msg.createdTicketId}</span>
+                <div className="w-full border-y border-hairline py-3 sm:max-w-[80%]">
+                  <p className="flex items-center gap-2 text-label font-semibold text-heading">
+                    <Wrench className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                    Work order logged: {msg.createdTicketId}
                   </p>
-                  <p className="text-slate-600 dark:text-slate-300">
-                    Matched Contractor: <strong>{msg.matchedVendorName}</strong> · Urgency:{' '}
-                    <strong>{msg.triage?.urgency}</strong> · Sent to owner for one-tap dispatch
-                    approval.
+                  <dl className="mt-1 divide-y divide-hairline">
+                    <Line label="Matched contractor">{msg.matchedVendorName}</Line>
+                    <Line label="Urgency">{msg.triage?.urgency}</Line>
+                  </dl>
+                  <p className="text-meta text-subtext">
+                    Waiting for the owner’s approval. No contractor has been contacted.
                   </p>
                 </div>
               )}
@@ -286,91 +284,91 @@ export const TenantAIChatView: React.FC<TenantAIChatViewProps> = ({
         })}
 
         {loading && (
-          <div className="flex items-center gap-2.5 text-sm text-slate-500 dark:text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin text-[#0F766E] dark:text-[#2DD4BF]" />
-            <span>Analyzing lease terms & unit diagnostics...</span>
+          <div role="status" className="flex items-center gap-2 text-label text-subtext">
+            <Loader2 className="size-5 animate-spin text-accent" aria-hidden="true" />
+            <span>Checking your lease and unit details…</span>
           </div>
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300"
-          >
+          <p role="alert" className="rounded-control bg-danger-soft p-4 text-label text-danger">
             {error}
-          </div>
+          </p>
         )}
+        <div ref={threadEndRef} className="scroll-mb-48" />
       </div>
 
-      {/* Composer */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           sendMessage();
         }}
-        className="pt-3 border-t border-slate-200 dark:border-[#2B3952] space-y-2.5"
+        className="sticky bottom-(--nav-h) z-20 -mx-4 mt-auto border-t border-hairline bg-canvas px-4 py-2 lg:bottom-0 lg:mx-0 lg:px-0 lg:py-4"
       >
-        {photo && (
-          <div className="flex items-center gap-3 p-2 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952]">
-            <img
-              src={photo.dataUrl}
-              alt="Selected photo preview"
-              referrerPolicy="no-referrer"
-              className="w-12 h-12 rounded-lg object-cover"
+        <div className="max-w-3xl space-y-2">
+          {photo && (
+            <div className="flex items-center gap-3">
+              <img
+                src={photo.dataUrl}
+                alt="Selected photo preview"
+                referrerPolicy="no-referrer"
+                className="size-12 rounded-control object-cover"
+              />
+              <span className="min-w-0 flex-1 text-label">Photo ready to send</span>
+              <button
+                type="button"
+                onClick={() => setPhoto(null)}
+                aria-label="Remove attached photo"
+                className="grid size-12 shrink-0 place-items-center rounded-control text-subtext hover:bg-neutral"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handlePhotoSelect}
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Attach or take maintenance photo"
             />
-            <span className="text-xs text-slate-600 dark:text-slate-300 flex-1">
-              Photo ready for AI vision inspection
-            </span>
             <button
               type="button"
-              onClick={() => setPhoto(null)}
-              aria-label="Remove attached photo"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Attach or capture maintenance photo"
+              className={buttonClass('secondary', 'w-12 shrink-0 px-0!')}
             >
-              <X className="w-4 h-4" />
+              <Camera className="size-5" aria-hidden="true" />
+            </button>
+
+            <input
+              type="text"
+              name="message"
+              autoComplete="off"
+              aria-label="Message maintenance assistant"
+              placeholder="Question or repair"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              className={`${inputClass()} flex-1`}
+            />
+
+            <button
+              type="submit"
+              disabled={loading || (!input.trim() && !photo)}
+              aria-label="Send message"
+              className={buttonClass('primary', 'shrink-0')}
+            >
+              <Send className="size-5" aria-hidden="true" />
+              <span className="hidden sm:inline">Send</span>
             </button>
           </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handlePhotoSelect}
-            className="sr-only"
-            aria-label="Attach or take maintenance photo"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Attach or capture maintenance photo"
-            className="min-w-[46px] min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 active:scale-[0.97] spring-transition"
-          >
-            <Camera className="w-5 h-5" />
-          </button>
-
-          <input
-            type="text"
-            aria-label="Message maintenance assistant"
-            placeholder="Ask a lease question or report an issue..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            className="flex-1 min-h-[46px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
-
-          <button
-            type="submit"
-            disabled={loading || (!input.trim() && !photo)}
-            aria-label="Send message"
-            className="min-w-[46px] min-h-[46px] px-4 rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white dark:text-slate-950 font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 active:scale-[0.97] spring-transition"
-          >
-            <Send className="w-4 h-4" />
-            <span className="hidden sm:inline text-sm">Send</span>
-          </button>
         </div>
       </form>
-    </div>
+    </Page>
   );
 };

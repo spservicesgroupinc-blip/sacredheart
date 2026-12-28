@@ -1,11 +1,8 @@
 import React, {useMemo, useState} from 'react';
 import {
   Check,
-  Code2,
   Copy,
-  Database,
   Download,
-  ExternalLink,
   Moon,
   RefreshCw,
   Sun,
@@ -14,6 +11,8 @@ import {PMDatabase, RentalApplication} from '../../types/pm';
 import {exportTableToCSV, generateAppsScriptCodeGs, isValidAppsScriptUrl} from '../../lib/pmEngine';
 import {PWAInstallButton} from '../PWAInstallButton';
 import {SwipeToConfirm} from '../SwipeToConfirm';
+import {Badge, buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {day, dollars} from '../ui/format';
 
 interface OwnerSheetsAndFormsViewProps {
   db: PMDatabase;
@@ -41,6 +40,31 @@ const SHEET_TABS: {key: SheetTabKey; label: string}[] = [
   {key: 'vendors', label: 'Vendors'},
   {key: 'notices_log', label: 'Notices_Log'},
 ];
+
+const listClass = 'mt-2 border-t border-hairline';
+const emptyClass = 'mt-2 border-t border-hairline py-4 text-label text-subtext';
+
+/** A settings row: what it is on the left, the controls on the right. */
+const Section: React.FC<{title: string; description: string; children: React.ReactNode}> = ({
+  title,
+  description,
+  children,
+}) => (
+  <section className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t border-hairline py-8 xl:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="min-w-0">
+      <h2 className="text-section">{title}</h2>
+      <p className="mt-1 max-w-[65ch] text-label text-subtext">{description}</p>
+    </div>
+    <div className="min-w-0">{children}</div>
+  </section>
+);
+
+const SubHead: React.FC<{title: string; count: number}> = ({title, count}) => (
+  <div className="flex items-baseline justify-between gap-4">
+    <h3 className="text-copy">{title}</h3>
+    <span className="money text-label text-subtext">{count}</span>
+  </div>
+);
 
 export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = ({
   db,
@@ -121,12 +145,12 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
     if (!isValidAppsScriptUrl(gasUrl)) {
       setGasStatus({
         type: 'error',
-        msg: 'Enter a valid HTTPS Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec).',
+        msg: 'Enter a valid HTTPS Google Apps Script Web App URL (https://script.google.com/macros/s/…/exec).',
       });
       return;
     }
 
-    setGasStatus({type: 'loading', msg: 'Fetching PM_Database from Apps Script...'});
+    setGasStatus({type: 'loading', msg: 'Fetching PM_Database from Apps Script…'});
     try {
       const res = await fetch('/api/gas/proxy', {
         method: 'POST',
@@ -154,69 +178,75 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
     }
   };
 
+  // Privacy and terms share the sync status message, so show each beside the control that set it.
+  const isLegalNote = /^(Privacy|Terms):/.test(gasStatus.msg);
+  const statusNote = gasStatus.msg && (
+    <p
+      role={gasStatus.type === 'error' ? 'alert' : 'status'}
+      className={`mt-2 text-meta font-medium ${
+        gasStatus.type === 'error'
+          ? 'text-danger'
+          : gasStatus.type === 'ok' && !isLegalNote
+            ? 'text-success'
+            : 'text-body'
+      }`}
+    >
+      {gasStatus.msg}
+    </p>
+  );
+
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Zero-Lock-In Data Ownership · Tenant Submissions · Apps Script Bridge
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          Forms, Sheets & Settings
-        </h1>
-      </div>
-
-      {/* Incoming Tenant Form Submissions */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
-          Self-Service Form Submissions
-        </h2>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Rental Applications */}
-          <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Rental Applications
-              </h3>
-              <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                {db.rental_applications.length}
-              </span>
-            </div>
+    <Page title="Forms, Sheets & Settings" subtitle="Tenant submissions, your data and app setup">
+      <Section
+        title="Self-Service Form Submissions"
+        description="What tenants and applicants have filled in."
+      >
+        <div className="space-y-8">
+          <div>
+            <SubHead title="Rental Applications" count={db.rental_applications.length} />
             {db.rental_applications.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">No applications yet.</p>
+              <p className={emptyClass}>No applications yet.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className={listClass}>
                 {db.rental_applications.map((app) => (
-                  <li key={app.application_id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <li key={app.application_id} className="border-b border-hairline py-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p className="text-label font-semibold text-heading">
                           {app.applicant_name}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {app.unit_id} · Move-in {app.desired_move_in}
+                        <p className="text-meta text-body">
+                          {app.unit_id}, move-in {day(app.desired_move_in)}
                         </p>
-                        <p className="text-xs font-mono-num text-slate-600 dark:text-slate-300 mt-0.5">
-                          ${app.monthly_income.toLocaleString()}/mo · {app.employer}
+                        <p className="money text-meta text-subtext">
+                          {dollars(app.monthly_income)} a month, {app.employer}
                         </p>
                       </div>
-                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0">
+                      <Badge
+                        tone={
+                          app.status === 'Approved'
+                            ? 'success'
+                            : app.status === 'Declined'
+                              ? 'neutral'
+                              : 'warning'
+                        }
+                      >
                         {app.status}
-                      </span>
+                      </Badge>
                     </div>
                     {app.status === 'Pending Review' && (
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="mt-3 flex gap-2">
                         <button
                           type="button"
                           onClick={() => onUpdateApplicationStatus(app.application_id, 'Approved')}
-                          className="min-h-[38px] px-3 rounded-[8px] bg-[#0F766E] text-white dark:bg-[#14B8A6] dark:text-slate-950 text-xs font-semibold"
+                          className={buttonClass('primary')}
                         >
                           Approve
                         </button>
                         <button
                           type="button"
                           onClick={() => onUpdateApplicationStatus(app.application_id, 'Declined')}
-                          className="min-h-[38px] px-3 rounded-[8px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-red-600 dark:text-red-400"
+                          className={buttonClass('secondary')}
                         >
                           Decline
                         </button>
@@ -228,32 +258,29 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             )}
           </div>
 
-          {/* Move-In / Move-Out Checklists */}
-          <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Condition Checklists
-              </h3>
-              <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                {db.move_inspections.length}
-              </span>
-            </div>
+          <div>
+            <SubHead title="Condition Checklists" count={db.move_inspections.length} />
             {db.move_inspections.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No room inspections submitted yet.
-              </p>
+              <p className={emptyClass}>No room inspections submitted yet.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className={listClass}>
                 {db.move_inspections.map((ins) => {
                   const photoCount = ins.rooms.filter((r) => r.photo_data_url).length;
                   return (
-                    <li key={ins.inspection_id} className="py-3 first:pt-0 last:pb-0 space-y-1">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {ins.inspection_type} · {ins.unit_id}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Signed by {ins.tenant_signature} · {ins.rooms.length} rooms · {photoCount}{' '}
-                        photo{photoCount === 1 ? '' : 's'}
+                    <li
+                      key={ins.inspection_id}
+                      className="flex items-start justify-between gap-4 border-b border-hairline py-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-label font-semibold text-heading">
+                          {ins.inspection_type}, {ins.unit_id}
+                        </p>
+                        <p className="text-meta text-subtext">Signed by {ins.tenant_signature}</p>
+                      </div>
+                      <p className="money shrink-0 text-right text-meta text-body">
+                        {ins.rooms.length} rooms
+                        <br />
+                        {photoCount} photo{photoCount === 1 ? '' : 's'}
                       </p>
                     </li>
                   );
@@ -262,44 +289,33 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             )}
           </div>
 
-          {/* Notices to Vacate */}
-          <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Notices to Vacate
-              </h3>
-              <span className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                {db.vacate_notices.length}
-              </span>
-            </div>
+          <div>
+            <SubHead title="Notices to Vacate" count={db.vacate_notices.length} />
             {db.vacate_notices.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No move-out notices logged.
-              </p>
+              <p className={emptyClass}>No move-out notices logged.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className={listClass}>
                 {db.vacate_notices.map((vn) => (
-                  <li key={vn.vacate_id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {vn.tenant_name} · {vn.unit_id}
+                  <li
+                    key={vn.vacate_id}
+                    className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-label font-semibold text-heading">
+                        {vn.tenant_name}, {vn.unit_id}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Move-out: {vn.planned_move_out_date}
+                      <p className="text-meta text-body">
+                        Move-out: {day(vn.planned_move_out_date)}
                       </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                        {vn.reason}
-                      </p>
+                      <p className="text-meta text-subtext">{vn.reason}</p>
                     </div>
                     {vn.acknowledged ? (
-                      <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        Acknowledged
-                      </span>
+                      <Badge tone="success">Acknowledged</Badge>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onAcknowledgeVacate(vn.vacate_id)}
-                        className="min-h-[38px] px-3 rounded-[8px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-semibold"
+                        className={buttonClass('secondary')}
                       >
                         Acknowledge Notice
                       </button>
@@ -310,73 +326,72 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
             )}
           </div>
         </div>
-      </section>
+      </Section>
 
-      {/* Live PM_Database Google Sheet Inspector & CSV Export */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-[#2B3952] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Database className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF]" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                PM_Database Spreadsheet Inspector
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                100% owner-controlled schema matching your 6 Google Sheets tabs
-              </p>
-            </div>
+      <section className="border-t border-hairline py-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-section">PM_Database Spreadsheet Inspector</h2>
+            <p className="mt-1 text-label text-subtext">
+              These tables match the 6 main tabs in your Google Sheet.
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleDownloadCsv}
-            className="min-h-[44px] px-4 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 self-start sm:self-auto active:scale-[0.97] spring-transition"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export CSV</span>
+          <button type="button" onClick={handleDownloadCsv} className={buttonClass('secondary')}>
+            <Download className="size-5" aria-hidden="true" />
+            Export CSV
           </button>
         </div>
 
-        <div className="px-5 pt-3 border-b border-slate-200 dark:border-[#2B3952] flex items-center gap-1 overflow-x-auto">
-          {SHEET_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveSheet(tab.key)}
-              className={`min-h-[42px] px-3 text-xs font-medium whitespace-nowrap border-b-2 spring-transition ${
-                activeSheet === tab.key
-                  ? 'border-[#0F766E] dark:border-[#2DD4BF] text-[#0F766E] dark:text-[#2DD4BF]'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              {tab.label} ({(db[tab.key] as unknown[]).length})
-            </button>
-          ))}
+        <div className="mt-4">
+          <PickRow label="Choose a table">
+            {SHEET_TABS.map((tab) => (
+              <Pick
+                key={tab.key}
+                active={activeSheet === tab.key}
+                onClick={() => setActiveSheet(tab.key)}
+              >
+                {tab.label} ({(db[tab.key] as unknown[]).length})
+              </Pick>
+            ))}
+          </PickRow>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div
+          role="region"
+          aria-label="Table contents"
+          tabIndex={0}
+          className="mt-3 overflow-x-auto border-y border-hairline"
+        >
+          <table className="w-full border-collapse text-left font-code text-meta">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] text-slate-500 dark:text-slate-400">
-                {columns.slice(0, 7).map((col) => (
-                  <th key={col} className="py-2.5 px-4 font-mono-num font-medium whitespace-nowrap">
+              <tr>
+                {columns.slice(0, 7).map((col, i) => (
+                  <th
+                    key={col}
+                    scope="col"
+                    className={`border-b border-hairline py-3 pr-6 font-medium whitespace-nowrap text-heading ${
+                      i === 0 ? 'sticky left-0 bg-canvas' : ''
+                    }`}
+                  >
                     {col}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-hairline">
               {activeRows.map((row, idx) => (
-                <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-[#151E31]/50">
-                  {columns.slice(0, 7).map((col) => {
+                <tr key={idx}>
+                  {columns.slice(0, 7).map((col, i) => {
                     const val = row[col];
                     return (
                       <td
                         key={col}
-                        className="py-2.5 px-4 text-slate-700 dark:text-slate-300 max-w-[220px] truncate font-mono-num"
+                        className={`max-w-56 truncate py-3 pr-6 text-body ${
+                          i === 0 ? 'sticky left-0 bg-canvas' : ''
+                        }`}
                         title={String(val ?? '')}
                       >
-                        {typeof val === 'boolean' ? (val ? 'TRUE' : 'FALSE') : String(val ?? '—')}
+                        {typeof val === 'boolean' ? (val ? 'TRUE' : 'FALSE') : String(val ?? '')}
                       </td>
                     );
                   })}
@@ -387,277 +402,228 @@ export const OwnerSheetsAndFormsView: React.FC<OwnerSheetsAndFormsViewProps> = (
         </div>
       </section>
 
-      {/* Google Apps Script + OpenRouter Backend Deployment Kit */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-            <Code2 className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5 sm:mt-0" />
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                Google Apps Script + Automated Email Engine
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                One-click setupKeystonePM() builds all 9 tabs, Drive PDF folders, and daily 8:00 AM rent &amp; late-notice emails ($0/mo)
-              </p>
+      <Section
+        title="Google Apps Script + Automated Email Engine"
+        description="Connects the app to your own Google Sheet, with daily rent and late-notice emails at 8:00 AM."
+      >
+        <ol className="space-y-8">
+          <li>
+            <h3 className="text-copy">1. Paste into Google Sheets</h3>
+            <p className="mt-1 max-w-[65ch] text-label text-subtext">
+              Fill these in first, because they are written into the script. Then create a blank
+              Sheet named <span className="font-code text-body">PM_Database</span>, open Extensions,
+              then Apps Script, paste <span className="font-code text-body">Code.gs</span>, and
+              Save.
+            </p>
+            <div className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="gas-owner-email" className={labelClass}>
+                  Owner Email (for digests &amp; approvals)
+                </label>
+                <input
+                  id="gas-owner-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Your Google account if blank"
+                  value={ownerEmail}
+                  onChange={(e) => setOwnerEmail(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+              <div>
+                <label htmlFor="gas-pwa-url" className={labelClass}>
+                  PWA Portal URL (for tenant links in emails)
+                </label>
+                <input
+                  id="gas-pwa-url"
+                  type="url"
+                  placeholder="https://your-pwa-domain.com"
+                  value={pwaUrl}
+                  onChange={(e) => setPwaUrl(e.target.value)}
+                  className={inputClass()}
+                />
+              </div>
+              <div>
+                <label htmlFor="openrouter-model-select" className={labelClass}>
+                  OpenRouter AI Model
+                </label>
+                <select
+                  id="openrouter-model-select"
+                  value={openRouterModel}
+                  onChange={(e) => setOpenRouterModel(e.target.value)}
+                  className={inputClass()}
+                >
+                  <option value="openrouter/free">openrouter/free (Free Auto, $0)</option>
+                  <option value="openrouter/auto">openrouter/auto (Paid Auto Router)</option>
+                  <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
+                  <option value="anthropic/claude-3.5-haiku">anthropic/claude-3.5-haiku</option>
+                </select>
+              </div>
             </div>
-          </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={handleCopyCodeGs} className={buttonClass('secondary')}>
+                {copiedCode ? (
+                  <Check className="size-5" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-5" aria-hidden="true" />
+                )}
+                {copiedCode ? 'Copied Code.gs' : 'Copy Code.gs'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCodeGs}
+                className={buttonClass('secondary')}
+              >
+                {downloadedCode ? (
+                  <Check className="size-5" aria-hidden="true" />
+                ) : (
+                  <Download className="size-5" aria-hidden="true" />
+                )}
+                {downloadedCode ? 'Downloaded' : 'Download Code.gs'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCodeGs((prev) => !prev)}
+                aria-expanded={showCodeGs}
+                className={buttonClass('ghost')}
+              >
+                {showCodeGs ? 'Hide Code.gs' : 'View Code.gs'}
+              </button>
+            </div>
+            {showCodeGs && (
+              <div className="mt-4">
+                <p className="mb-2 text-meta text-subtext">
+                  The complete script, {codeGsText.split('\n').length} lines
+                </p>
+                <pre
+                  tabIndex={0}
+                  aria-label="Code.gs"
+                  className="max-h-96 overflow-auto rounded-control bg-ink p-4 font-code text-meta text-on-ink"
+                >
+                  <code>{codeGsText}</code>
+                </pre>
+              </div>
+            )}
+          </li>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowCodeGs((prev) => !prev)}
-              aria-expanded={showCodeGs}
-              className="min-h-[44px] px-3.5 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap active:scale-[0.97] spring-transition"
-            >
-              {showCodeGs ? 'Hide Code.gs' : 'View Code.gs'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadCodeGs}
-              className="min-h-[44px] px-3.5 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.97] spring-transition"
-            >
-              {downloadedCode ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Download className="w-4 h-4" />}
-              <span>{downloadedCode ? 'Downloaded' : 'Download Code.gs'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyCodeGs}
-              className="min-h-[44px] px-3.5 rounded-[10px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap active:scale-[0.97] spring-transition"
-            >
-              {copiedCode ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedCode ? 'Copied Code.gs' : 'Copy Code.gs'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3-Step Turnkey Launch Checklist */}
-        <ol className="pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <li className="space-y-1">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              1. Paste into Google Sheets
-            </p>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-              Create a blank Sheet named <span className="font-mono-num">PM_Database</span>, open{' '}
-              <span className="font-medium text-slate-800 dark:text-slate-200">Extensions → Apps Script</span>, paste{' '}
-              <span className="font-mono-num">Code.gs</span>, and Save.
+          <li>
+            <h3 className="text-copy">2. Run setupKeystonePM() once</h3>
+            <p className="mt-1 max-w-[65ch] text-label text-subtext">
+              Select <span className="font-code text-body">setupKeystonePM</span> and click Run. It
+              builds all 9 tabs, Drive folders, starter rows, and the daily 8:00 AM email trigger.
             </p>
           </li>
-          <li className="space-y-1">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              2. Run setupKeystonePM() once
+
+          <li>
+            <h3 className="text-copy">3. Add OpenRouter Key &amp; Deploy</h3>
+            <p className="mt-1 max-w-[65ch] text-label text-subtext">
+              Set <span className="font-code break-words text-body">OPENROUTER_API_KEY</span> in
+              Script Properties, choose Deploy, then Web App, and paste the URL here.
             </p>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-              Select <span className="font-mono-num">setupKeystonePM</span> and click Run. It builds all 9 tabs, Drive folders, starter rows, and the daily{' '}
-              <span className="font-medium text-slate-800 dark:text-slate-200">8:00 AM</span> email trigger.
-            </p>
-          </li>
-          <li className="space-y-1">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              3. Add OpenRouter Key &amp; Deploy
-            </p>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-              Set <span className="font-mono-num">OPENROUTER_API_KEY</span> in Script Properties, then click{' '}
-              <span className="font-medium text-slate-800 dark:text-slate-200">Deploy → Web App</span> and paste the URL below.
-            </p>
+            <form onSubmit={handleTestGasConnection} className="mt-4">
+              <label htmlFor="gas-url-input" className={labelClass}>
+                Optional: Connect Live Apps Script Web App URL
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="gas-url-input"
+                  type="url"
+                  placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
+                  value={gasUrl}
+                  onChange={(e) => setGasUrl(e.target.value)}
+                  className={inputClass(gasStatus.type === 'error')}
+                />
+                <button
+                  type="submit"
+                  disabled={gasStatus.type === 'loading'}
+                  className={buttonClass('secondary', 'shrink-0')}
+                >
+                  <RefreshCw
+                    className={`size-5 ${gasStatus.type === 'loading' ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  Sync Google Sheet
+                </button>
+              </div>
+              {!isLegalNote && statusNote}
+            </form>
           </li>
         </ol>
+      </Section>
 
-        {/* Code.gs Script Configuration Inputs */}
-        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="gas-owner-email"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Owner Email (for digests &amp; approvals)
-            </label>
-            <input
-              id="gas-owner-email"
-              type="email"
-              placeholder="Auto-detects your Google account if blank"
-              value={ownerEmail}
-              onChange={(e) => setOwnerEmail(e.target.value)}
-              className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 text-xs text-slate-900 dark:text-slate-100"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="gas-pwa-url"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              PWA Portal URL (for tenant links in emails)
-            </label>
-            <input
-              id="gas-pwa-url"
-              type="url"
-              placeholder="https://your-pwa-domain.com"
-              value={pwaUrl}
-              onChange={(e) => setPwaUrl(e.target.value)}
-              className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 font-mono-num text-xs text-slate-900 dark:text-slate-100"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="openrouter-model-select"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              OpenRouter AI Model
-            </label>
-            <select
-              id="openrouter-model-select"
-              value={openRouterModel}
-              onChange={(e) => setOpenRouterModel(e.target.value)}
-              className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 font-mono-num text-xs text-slate-900 dark:text-slate-100"
-            >
-              <option value="openrouter/free">openrouter/free (Free Auto — $0)</option>
-              <option value="openrouter/auto">openrouter/auto (Paid Auto Router)</option>
-              <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
-              <option value="anthropic/claude-3.5-haiku">anthropic/claude-3.5-haiku</option>
-            </select>
-          </div>
-        </div>
-
-        <form onSubmit={handleTestGasConnection} className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <label
-            htmlFor="gas-url-input"
-            className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-          >
-            Optional: Connect Live Apps Script Web App URL
-          </label>
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <input
-              id="gas-url-input"
-              type="url"
-              placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
-              value={gasUrl}
-              onChange={(e) => setGasUrl(e.target.value)}
-              className="flex-1 min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3.5 font-mono-num text-xs text-slate-900 dark:text-slate-100"
-            />
-            <button
-              type="submit"
-              disabled={gasStatus.type === 'loading'}
-              className="min-h-[44px] px-4 rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:text-slate-950 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-60 active:scale-[0.97] spring-transition"
-            >
-              <RefreshCw className={`w-4 h-4 ${gasStatus.type === 'loading' ? 'animate-spin' : ''}`} />
-              <span>Sync Google Sheet</span>
-            </button>
-          </div>
-          {gasStatus.msg && (
-            <p
-              role={gasStatus.type === 'error' ? 'alert' : 'status'}
-              className={`text-xs font-medium ${
-                gasStatus.type === 'error'
-                  ? 'text-red-600 dark:text-red-400'
-                  : gasStatus.type === 'ok'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-500'
-              }`}
-            >
-              {gasStatus.msg}
+      <Section title="App Appearance & PWA Install" description="These apply to this device only.">
+        <div className="divide-y divide-hairline">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <p className="text-label font-medium text-heading">
+              {darkMode ? 'Dark Mode' : 'Light Mode'}
             </p>
-          )}
-        </form>
-
-        {showCodeGs && (
-          <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-[#2B3952]">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Complete turnkey Code.gs (includes setupKeystonePM, automated PDF notices, and daily trigger)</span>
-              <span className="font-mono-num">{codeGsText.split('\n').length} lines</span>
-            </div>
-            <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 text-xs font-mono-num overflow-x-auto max-h-96 leading-relaxed">
-              <code>{codeGsText}</code>
-            </pre>
-          </div>
-        )}
-      </section>
-
-      {/* App Preferences, PWA Install & Safe Data Reset */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-            App Appearance & PWA Install
-          </h2>
-          <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                {darkMode ? 'Dark Mode' : 'Light Mode'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                High-contrast surfaces calibrated for mobile glare
-              </p>
-            </div>
             <button
               type="button"
               onClick={onToggleDarkMode}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-h-[44px] px-4 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-sm font-medium text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 active:scale-[0.97] spring-transition"
+              className={buttonClass('secondary')}
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              <span>{darkMode ? 'Light' : 'Dark'}</span>
+              {darkMode ? (
+                <Sun className="size-5" aria-hidden="true" />
+              ) : (
+                <Moon className="size-5" aria-hidden="true" />
+              )}
+              {darkMode ? 'Light' : 'Dark'}
             </button>
           </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <div>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                Home Screen Installation
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Offline-ready standalone mobile app shell
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+            <div className="min-w-0">
+              <p className="text-label font-medium text-heading">Home Screen Installation</p>
+              <p className="text-meta text-subtext">Opens full screen and works offline</p>
             </div>
             <PWAInstallButton compact />
           </div>
         </div>
+      </Section>
 
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4">
-          <div>
-            <h2 className="text-base font-semibold text-red-700 dark:text-red-400">
-              Reset Demo Database
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged
-              entries.
-            </p>
-          </div>
-          <SwipeToConfirm
-            label="Swipe to Reset Local Data"
-            confirmedLabel="Demo Data Restored"
-            variant="destructive"
-            onConfirm={onResetDatabase}
-          />
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-            <a
-              href="#privacy"
-              onClick={(e) => {
-                e.preventDefault();
-                setGasStatus({
-                  type: 'ok',
-                  msg: 'Privacy: All property data stays in your browser or your own Google Sheet.',
-                });
-              }}
-              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200"
-            >
-              Privacy Policy <ExternalLink className="w-3 h-3" />
-            </a>
-            <a
-              href="#terms"
-              onClick={(e) => {
-                e.preventDefault();
-                setGasStatus({
-                  type: 'ok',
-                  msg: 'Terms: Self-hosted open MVP template for independent residential landlords.',
-                });
-              }}
-              className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200"
-            >
-              Terms of Use <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
+      <Section
+        title="Reset Demo Database"
+        description="Restores the default 5-unit Maple Court & Oakridge portfolio and clears locally logged entries."
+      >
+        <SwipeToConfirm
+          label="Swipe to Reset Local Data"
+          confirmedLabel="Demo Data Restored"
+          variant="destructive"
+          onConfirm={onResetDatabase}
+        />
+      </Section>
+
+      <div className="border-t border-hairline py-4">
+        <div className="flex flex-wrap gap-x-6 text-label">
+          <a
+            href="#privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              setGasStatus({
+                type: 'ok',
+                msg: 'Privacy: All property data stays in your browser or your own Google Sheet.',
+              });
+            }}
+            className="inline-flex min-h-11 items-center text-accent underline underline-offset-4"
+          >
+            Privacy Policy
+          </a>
+          <a
+            href="#terms"
+            onClick={(e) => {
+              e.preventDefault();
+              setGasStatus({
+                type: 'ok',
+                msg: 'Terms: Self-hosted open MVP template for independent residential landlords.',
+              });
+            }}
+            className="inline-flex min-h-11 items-center text-accent underline underline-offset-4"
+          >
+            Terms of Use
+          </a>
         </div>
-      </section>
-    </div>
+        {isLegalNote && statusNote}
+      </div>
+    </Page>
   );
 };

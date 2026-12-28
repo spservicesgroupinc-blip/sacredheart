@@ -1,15 +1,12 @@
 import React, {useState} from 'react';
-import {
-  CheckCircle2,
-  CreditCard,
-  FileText,
-  Info,
-  MessageSquare,
-  ShieldAlert,
-  Wrench,
-} from 'lucide-react';
+import {CheckCircle2, ShieldAlert, Wrench} from 'lucide-react';
 import {Lease, PropertyUnit, RentLedgerEntry} from '../../types/pm';
 import {calculateLeaseBalance} from '../../lib/pmEngine';
+import {buttonClass, Line, Page} from '../ui/controls';
+import {day, dollars, money} from '../ui/format';
+import {Sheet} from '../ui/Sheet';
+
+const rowClass = 'block min-h-12 w-full rounded-control py-3 text-left hover:bg-neutral';
 
 interface TenantHomeViewProps {
   unit: PropertyUnit;
@@ -51,225 +48,195 @@ export const TenantHomeView: React.FC<TenantHomeViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Greeting Header */}
-      <div>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {unit.property_name} · Unit {unit.unit_number}
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          Welcome home, {lease.tenant_name.split(' ')[0]}
-        </h1>
-      </div>
-
-      {/* Live Balance Card (Receipt Rule) */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-6 space-y-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Current Balance Due</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Monthly rent ${lease.rent_amount.toLocaleString()} · Due on the {lease.due_day}st
-            </p>
-          </div>
-          <p
-            className={`text-3xl sm:text-4xl font-bold font-mono-num ${
-              balance > 0
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-emerald-600 dark:text-emerald-400'
-            }`}
-          >
-            ${Math.max(0, balance).toLocaleString('en-US', {minimumFractionDigits: 2})}
-          </p>
-        </div>
-
-        {/* Owner Kill Switch Enforcement */}
-        {lease.block_online_payments ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 p-4 flex items-start gap-3"
-          >
-            <ShieldAlert className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-            <div className="text-sm">
-              <p className="font-semibold text-red-800 dark:text-red-300">
-                Online payments are currently paused for your unit
-              </p>
-              <p className="text-red-700 dark:text-red-300/90 mt-0.5">
-                Please contact property management directly regarding payment arrangements or formal
-                account notices.
-              </p>
-            </div>
-          </div>
-        ) : balance > 0 ? (
-          <button
-            type="button"
-            disabled={paying}
-            onClick={handleOnlinePay}
-            className="w-full min-h-[50px] rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white dark:text-slate-950 text-sm font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.98] spring-transition disabled:opacity-60"
-          >
-            <CreditCard className="w-4 h-4" />
-            <span>
-              {paying
-                ? 'Processing ACH Payment...'
-                : `Pay $${balance.toLocaleString('en-US', {minimumFractionDigits: 2})} Now`}
-            </span>
-          </button>
-        ) : (
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>
-              {paidConfirmation
-                ? 'Payment received and posted to your ledger.'
-                : 'Your account is paid in full. Thank you!'}
-            </span>
-          </div>
-        )}
-      </section>
-
-      {/* Primary Resident Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <button
-          type="button"
-          onClick={onGoToAIChat}
-          className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 text-left hover:border-[#0F766E] dark:hover:border-[#2DD4BF] active:scale-[0.98] spring-transition"
-        >
-          <MessageSquare className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF]" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-50">
-            AI Maintenance & Lease Assistant
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Snap a photo of a leak or ask questions about pets, trash, and your lease.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={onGoToForms}
-          className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 text-left hover:border-[#0F766E] dark:hover:border-[#2DD4BF] active:scale-[0.98] spring-transition"
-        >
-          <FileText className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF]" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-50">
-            Move-In Checklist & Notice Forms
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Upload room inspection photos or submit a 30-day Notice to Vacate.
-          </p>
-        </button>
-      </div>
-
-      {/* Lease & Unit Essentials */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50 flex items-center gap-2">
-            <Info className="w-4 h-4 text-slate-500" />
-            <span>Lease & Unit Information</span>
-          </h2>
-          <button
-            type="button"
-            onClick={() => setShowLeaseModal(true)}
-            className="text-sm font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline"
-          >
-            View Lease Summary
-          </button>
-        </div>
-
-        <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-          <div className="py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-slate-500 dark:text-slate-400">Lease Term</dt>
-            <dd className="font-mono-num font-medium text-slate-900 dark:text-slate-100">
-              {lease.start_date} to {lease.end_date}
-            </dd>
-          </div>
-          <div className="py-2.5 flex items-center justify-between gap-4">
-            <dt className="text-slate-500 dark:text-slate-400">Security Deposit</dt>
-            <dd className="font-mono-num font-medium text-slate-900 dark:text-slate-100">
-              ${lease.security_deposit.toLocaleString()}
-            </dd>
-          </div>
-          <div className="py-2.5">
-            <dt className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5" />
-              Emergency Water Shutoff Valve
-            </dt>
-            <dd className="mt-1 text-slate-800 dark:text-slate-200">
-              {unit.shutoff_valve_location}
-            </dd>
-          </div>
-          <div className="py-2.5">
-            <dt className="text-slate-500 dark:text-slate-400">Utilities & Trash</dt>
-            <dd className="mt-1 text-slate-800 dark:text-slate-200">{unit.utility_notes}</dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* Recent Payment History */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-[#2B3952]">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-            Payment & Ledger History
-          </h2>
-        </div>
-        <ul className="divide-y divide-slate-200 dark:divide-[#2B3952]">
-          {unitLedger.map((row) => {
-            const isCredit = row.type === 'Payment' || row.type === 'Credit';
-            return (
-              <li
-                key={row.entry_id}
-                className="px-5 py-3.5 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                    {row.type} · {row.payment_method}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {row.date} · {row.notes}
-                  </p>
-                </div>
-                <span
-                  className={`font-mono-num text-sm font-bold shrink-0 ${
-                    isCredit
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {isCredit ? '-' : '+'}$
-                  {row.amount.toLocaleString('en-US', {minimumFractionDigits: 2})}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {showLeaseModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-xs sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="lease-summary-title"
-        >
-          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1E293B] border-t sm:border border-slate-200 dark:border-[#2B3952] p-6 space-y-4 animate-sheet-up">
-            <h3
-              id="lease-summary-title"
-              className="text-lg font-semibold text-slate-900 dark:text-slate-50"
-            >
-              Signed Lease Summary — Unit {unit.unit_number}
-            </h3>
-            <p className="text-xs font-mono-num text-slate-500 dark:text-slate-400">
-              Lease ID: {lease.lease_id} · {lease.start_date} to {lease.end_date}
-            </p>
-            <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {lease.lease_summary_text}
-            </p>
+    <>
+      <Page
+        title={`Welcome home, ${lease.tenant_name.split(' ')[0]}`}
+        subtitle={`${unit.property_name}, Unit ${unit.unit_number}`}
+        action={
+          balance > 0 && !lease.block_online_payments ? (
             <button
               type="button"
-              onClick={() => setShowLeaseModal(false)}
-              className="w-full min-h-[46px] rounded-[10px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-sm font-semibold"
+              disabled={paying}
+              onClick={handleOnlinePay}
+              className={buttonClass('primary', 'lg:absolute lg:top-0 lg:right-0 lg:w-max!')}
             >
-              Close
+              {paying ? 'Recording payment…' : `Record payment of ${money(balance)}`}
             </button>
+          ) : (
+            <button type="button" onClick={onGoToAIChat} className={buttonClass('primary')}>
+              Report a problem
+            </button>
+          )
+        }
+      >
+        <div className="grid gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-12">
+          <div className="min-w-0 space-y-10">
+            <section aria-labelledby="balance-heading">
+              <h2 id="balance-heading" className="text-section">
+                {balance > 0 ? 'Current balance due' : 'Nothing is due'}
+              </h2>
+              <p className="money display-tight mt-1 text-display font-semibold text-heading">
+                {money(Math.max(0, balance))}
+              </p>
+              <p className="mt-1 text-label text-subtext">
+                Monthly rent is {dollars(lease.rent_amount)}, due on day {lease.due_day} of each month.
+              </p>
+
+              {lease.block_online_payments ? (
+                <div
+                  role="alert"
+                  className="mt-4 flex items-start gap-3 rounded-control bg-danger-soft p-4 text-label text-danger"
+                >
+                  <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-semibold">Online payments are currently paused for your unit</p>
+                    <p className="mt-1">
+                      Please contact property management directly regarding payment arrangements or
+                      formal account notices.
+                    </p>
+                  </div>
+                </div>
+              ) : balance > 0 ? (
+                <p className="mt-4 rounded-control bg-warning-soft p-4 text-label text-warning">
+                  This demo does not move money yet. Recording a payment only updates the ledger in
+                  this browser.
+                </p>
+              ) : (
+                <p
+                  role="status"
+                  className="mt-4 flex items-start gap-2 text-label font-medium text-success"
+                >
+                  <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {paidConfirmation
+                      ? 'Payment recorded in the ledger. No money was moved.'
+                      : 'Your account is paid in full. Thank you!'}
+                  </span>
+                </p>
+              )}
+            </section>
+
+            <section aria-labelledby="history-heading">
+              <h2 id="history-heading" className="text-section">
+                Payment & Ledger History
+              </h2>
+              {unitLedger.length === 0 ? (
+                <p className="mt-2 text-label text-subtext">
+                  No charges or payments yet. They will be listed here.
+                </p>
+              ) : (
+                <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+                  {unitLedger.map((row) => {
+                    const isCredit = row.type === 'Payment' || row.type === 'Credit';
+                    return (
+                      <li key={row.entry_id} className="flex items-start justify-between gap-4 py-3">
+                        <div className="min-w-0">
+                          <p className="text-label font-medium text-heading">
+                            {row.type}
+                            {row.payment_method !== 'System' && `, ${row.payment_method}`}
+                          </p>
+                          <p className="text-meta break-words text-subtext">{row.notes}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p
+                            className={`money text-label font-semibold ${
+                              isCredit ? 'text-success' : 'text-heading'
+                            }`}
+                          >
+                            {isCredit ? '−' : ''}
+                            {money(row.amount)}
+                          </p>
+                          <p className="money text-meta text-subtext">{day(row.date)}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
+
+          <aside className="min-w-0 space-y-10">
+            <section aria-labelledby="unit-info-heading">
+              <h2 id="unit-info-heading" className="text-section">
+                Lease & Unit Information
+              </h2>
+              <dl className="mt-2 divide-y divide-hairline border-y border-hairline">
+                <div className="py-3">
+                  <dt className="flex items-center gap-2 text-label font-medium text-heading">
+                    <Wrench className="size-5 shrink-0 text-accent" aria-hidden="true" />
+                    Emergency Water Shutoff Valve
+                  </dt>
+                  <dd className="mt-1 text-label">{unit.shutoff_valve_location}</dd>
+                </div>
+                <div className="py-3">
+                  <dt className="text-label font-medium text-heading">Utilities & Trash</dt>
+                  <dd className="mt-1 text-label">{unit.utility_notes}</dd>
+                </div>
+                <div className="py-3">
+                  <dt className="text-label font-medium text-heading">Lease Term</dt>
+                  <dd className="money mt-1 text-label">
+                    {day(lease.start_date)} to {day(lease.end_date)}
+                  </dd>
+                </div>
+                <Line label="Security Deposit">{dollars(lease.security_deposit)}</Line>
+              </dl>
+              <button
+                type="button"
+                onClick={() => setShowLeaseModal(true)}
+                className={buttonClass('secondary', 'mt-4 w-full')}
+              >
+                View Lease Summary
+              </button>
+            </section>
+
+            <section aria-labelledby="help-heading">
+              <h2 id="help-heading" className="text-section">
+                Help and forms
+              </h2>
+              <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+                <li>
+                  <button type="button" onClick={onGoToAIChat} className={rowClass}>
+                    <span className="block text-label font-semibold text-accent">
+                      AI Maintenance & Lease Assistant
+                    </span>
+                    <span className="mt-1 block text-meta text-subtext">
+                      Snap a photo of a leak or ask questions about pets, trash, and your lease.
+                    </span>
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={onGoToForms} className={rowClass}>
+                    <span className="block text-label font-semibold text-accent">
+                      Move-In Checklist & Notice Forms
+                    </span>
+                    <span className="mt-1 block text-meta text-subtext">
+                      Upload room inspection photos or submit a 30-day Notice to Vacate.
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </section>
+          </aside>
         </div>
+      </Page>
+
+      {showLeaseModal && (
+        <Sheet
+          title={`Signed Lease Summary, Unit ${unit.unit_number}`}
+          subtitle={`Lease ${lease.lease_id}, ${day(lease.start_date)} to ${day(lease.end_date)}`}
+          onClose={() => setShowLeaseModal(false)}
+        >
+          {(close) => (
+            <div className="space-y-6 pt-2">
+              <p className="text-copy">{lease.lease_summary_text}</p>
+              <button type="button" onClick={close} className={buttonClass('secondary', 'w-full')}>
+                Close
+              </button>
+            </div>
+          )}
+        </Sheet>
       )}
-    </div>
+    </>
   );
 };

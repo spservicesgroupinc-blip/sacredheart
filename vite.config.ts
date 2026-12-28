@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Keystone',
           description:
             'Installable property management PWA for owner-operator landlords with automated rent ledger, PDF notices, tenant portal, and AI maintenance triage.',
-          theme_color: '#0F766E',
-          background_color: '#F8FAFC',
+          theme_color: '#141414',
+          background_color: '#FAFAFA',
           display: 'standalone',
           display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
           orientation: 'any',

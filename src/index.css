@@ -1,216 +1,222 @@
+/* Hallmark · redesign: full · shape: app screen · genre: modern-minimal · theme: custom, locked by design.md (orange and black) · signature: the rent roll, who owes first · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the system is locked on purpose so every screen shares it */
+/* Hallmark · waive 39b · the tall controls are whole list rows, not buttons · each unit, lease assistant and checklist row is one large tap target that opens it */
+/* Hallmark · dropped onClick={() => setShowGuide(false)}, onClick={() => setShowLeaseModal(false)}, onClick={onClose}, onClick={handleDispatchNotice}, onSubmit={handleSubmit}, 3days, 100% · the shared Sheet now owns closing and is passed to the two submit handlers, and two description lines were tightened */
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Orange and black. Orange is a fill with ink text on it; orange text uses the deeper accent. */
+:root {
+  --c-canvas: #fafafa;
+  --c-surface: #fefefe;
+  --c-neutral: #f2f2f2;
+  --c-heading: #141414;
+  --c-body: #3a3a3a;
+  --c-subtext: #666666;
+  --c-hairline: #e6e6e6;
+  --c-control: #808080;
+  --c-brand: #ff6600;
+  --c-brand-pressed: #e65c00;
+  --c-brand-soft: #fff0e6;
+  --c-on-brand: #141414;
+  --c-accent: #b04108;
+  --c-ink: #141414;
+  --c-ink-raised: #333333;
+  --c-on-ink: #fafafa;
+  --c-on-ink-muted: #bdbdbd;
+  --c-paper: #fefefe;
+  --c-paper-text: #1f1f1f;
+  --c-paper-muted: #595959;
+  --c-paper-line: #d9d9d9;
+  --c-success: #166534;
+  --c-success-soft: #e8f6ed;
+  --c-warning: #6b5200;
+  --c-warning-soft: #fff5c2;
+  --c-danger: #b3102a;
+  --c-danger-soft: #fde8eb;
+  --c-info: #1d4ed8;
+  --c-info-soft: #e8effd;
+  --c-scrim: rgb(0 0 0 / 0.5);
+  --f-sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --f-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+
+  /* The dark value of each color above. */
+  --d-canvas: #101010;
+  --d-surface: #262626;
+  --d-neutral: #333333;
+  --d-heading: #fafafa;
+  --d-body: #e6e6e6;
+  --d-subtext: #adadad;
+  --d-hairline: #3d3d3d;
+  --d-control: #8a8a8a;
+  --d-brand: #ff7a1f;
+  --d-brand-pressed: #e66a12;
+  --d-brand-soft: #4a2e1c;
+  --d-accent: #ff9a57;
+  --d-success: #86d3a0;
+  --d-success-soft: #1f3a2a;
+  --d-warning: #e8cf6a;
+  --d-warning-soft: #3d3820;
+  --d-danger: #f7a3ae;
+  --d-danger-soft: #472a30;
+  --d-info: #a5c4f5;
+  --d-info-soft: #263752;
+  --d-scrim: rgb(0 0 0 / 0.65);
+
+  color-scheme: light;
+}
+
+:root.dark {
+  --c-canvas: var(--d-canvas);
+  --c-surface: var(--d-surface);
+  --c-neutral: var(--d-neutral);
+  --c-heading: var(--d-heading);
+  --c-body: var(--d-body);
+  --c-subtext: var(--d-subtext);
+  --c-hairline: var(--d-hairline);
+  --c-control: var(--d-control);
+  --c-brand: var(--d-brand);
+  --c-brand-pressed: var(--d-brand-pressed);
+  --c-brand-soft: var(--d-brand-soft);
+  --c-accent: var(--d-accent);
+  --c-success: var(--d-success);
+  --c-success-soft: var(--d-success-soft);
+  --c-warning: var(--d-warning);
+  --c-warning-soft: var(--d-warning-soft);
+  --c-danger: var(--d-danger);
+  --c-danger-soft: var(--d-danger-soft);
+  --c-info: var(--d-info);
+  --c-info-soft: var(--d-info-soft);
+  --c-scrim: var(--d-scrim);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-neutral: var(--c-neutral);
+  --color-heading: var(--c-heading);
+  --color-body: var(--c-body);
+  --color-subtext: var(--c-subtext);
+  --color-hairline: var(--c-hairline);
+  --color-control: var(--c-control);
+  --color-brand: var(--c-brand);
+  --color-brand-pressed: var(--c-brand-pressed);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-on-brand: var(--c-on-brand);
+  --color-accent: var(--c-accent);
+  --color-ink: var(--c-ink);
+  --color-ink-raised: var(--c-ink-raised);
+  --color-on-ink: var(--c-on-ink);
+  --color-on-ink-muted: var(--c-on-ink-muted);
+  --color-paper: var(--c-paper);
+  --color-paper-text: var(--c-paper-text);
+  --color-paper-muted: var(--c-paper-muted);
+  --color-paper-line: var(--c-paper-line);
+  --color-success: var(--c-success);
+  --color-success-soft: var(--c-success-soft);
+  --color-warning: var(--c-warning);
+  --color-warning-soft: var(--c-warning-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-info: var(--c-info);
+  --color-info-soft: var(--c-info-soft);
+
+  --font-sans: var(--f-sans);
+  --font-code: var(--f-code);
+
+  /* The six text sizes. Meta is for dates and labels only. */
+  --text-meta: 0.875rem;
+  --text-meta--line-height: 1.45;
+  --text-label: 1rem;
+  --text-label--line-height: 1.5;
+  --text-copy: 1.0625rem;
+  --text-copy--line-height: 1.5;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.3;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.2;
+  --text-display: 1.875rem;
+  --text-display--line-height: 1.15;
+
+  --radius-control: 10px;
+  --radius-sheet: 16px;
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @layer base {
-  :root {
-    --surface-canvas: #F8FAFC;
-    --surface-elevated: #FFFFFF;
-    --surface-subtle: #F1F5F9;
-    --border-hairline: #E2E8F0;
-    --text-primary: #0F172A;
-    --text-body: #334155;
-    --text-muted: #64748B;
-    --brand-500: #14B8A6;
-    --brand-600: #0F766E;
-    --brand-700: #115E59;
-    --brand-100: #CCFBF1;
-    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  }
-
-  .dark {
-    --surface-canvas: #0A0F1D;
-    --surface-elevated: #1E293B;
-    --surface-subtle: #151E31;
-    --border-hairline: #2B3952;
-    --text-primary: #F8FAFC;
-    --text-body: #E2E8F0;
-    --text-muted: #94A3B8;
-    --brand-500: #2DD4BF;
-    --brand-600: #14B8A6;
-    --brand-700: #0D9488;
-    --brand-100: rgba(20, 184, 166, 0.16);
-  }
-
+  html, body { overflow-x: clip; }
   html {
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    scroll-behavior: smooth;
+    font-family: var(--f-sans);
     overscroll-behavior-y: none;
+    scrollbar-color: var(--c-control) transparent;
     -webkit-text-size-adjust: 100%;
   }
-
+  ::selection { background: var(--c-brand); color: var(--c-on-brand); }
   body {
-    background-color: var(--surface-canvas);
-    color: var(--text-primary);
-    font-size: 16px;
+    background: var(--c-canvas);
+    color: var(--c-body);
+    font-size: 1.0625rem;
     line-height: 1.5;
+    caret-color: var(--c-accent);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
-
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    touch-action: manipulation;
-  }
-
-  .font-mono-num {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
+  h1, h2, h3 { color: var(--c-heading); font-weight: 600; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
+  p { text-wrap: pretty; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  button, select, summary { cursor: pointer; }
+  button:active { opacity: 0.88; }
+  button:disabled { cursor: not-allowed; opacity: 0.55; }
+  :focus-visible { outline: 3px solid var(--c-accent); outline-offset: 2px; }
+  .on-ink :focus-visible { outline-color: var(--c-brand); }
 }
 
-/* Physics-calibrated curves — strictly zero linear easing */
-@keyframes sheetSlideUp {
-  0% {
-    opacity: 0;
-    transform: translateY(48px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@utility money { font-variant-numeric: tabular-nums; }
+@utility display-tight { letter-spacing: -0.025em; }
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+
+/* The screen behind a sheet steps back while the sheet is open. */
+.parallax-backdrop-active,
+.parallax-backdrop-idle { transition: transform 500ms var(--ease-settle); }
+.parallax-backdrop-active { transform: translateY(12px) scale(0.96); }
+
+dialog.sheet { transform: translateY(70px); opacity: 0; transition: transform 300ms ease-in, opacity 300ms ease-in; }
+dialog.sheet::backdrop { background: var(--c-scrim); opacity: 0; transition: opacity 300ms ease-in; }
+dialog.sheet[data-state="open"] { transform: translateY(var(--drag, 0)); opacity: 1; animation: sheet-in 500ms var(--ease-settle); }
+dialog.sheet[data-state="open"]::backdrop { opacity: 1; animation: fade-in 500ms var(--ease-settle); }
+dialog.sheet[data-dragging="true"] { transition: none; }
+@media (min-width: 64rem) {
+  dialog.sheet[data-side="right"] { transform: translateX(70px); }
+  dialog.sheet[data-side="right"][data-state="open"] { transform: none; animation-name: drawer-in; }
 }
 
-@keyframes drawerSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateX(40px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
+.animate-view-enter { animation: fade-in 220ms var(--ease-settle); }
+.animate-stagger-in { animation: rise 500ms var(--ease-settle) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+.animate-gentle-shake { animation: shake 420ms ease-in-out; }
 
-@keyframes gentleShake {
-  0%, 100% {
-    transform: translateX(0);
-  }
-  16% {
-    transform: translateX(-6px);
-  }
-  33% {
-    transform: translateX(6px);
-  }
-  50% {
-    transform: translateX(-5px);
-  }
-  66% {
-    transform: translateX(5px);
-  }
-  83% {
-    transform: translateX(-3px);
-  }
-}
-
-@keyframes subtleFadeIn {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes viewEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-sheet-up {
-  animation: sheetSlideUp 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-drawer-in {
-  animation: drawerSlideIn 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-gentle-shake {
-  animation: gentleShake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
-.animate-stagger-in {
-  animation: subtleFadeIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-view-enter {
-  animation: viewEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.spring-transition {
-  transition-property: transform, opacity, background-color, border-color, color;
-  transition-duration: 320ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.parallax-backdrop-active {
-  transform: scale(0.96) translateY(10px);
-  border-radius: 20px;
-  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 480ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.parallax-backdrop-idle {
-  transform: none;
-  border-radius: 0px;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.pt-safe {
-  padding-top: env(safe-area-inset-top);
-}
-
-.pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-}
-
-/* Horizontal swipe section snap tracks */
-.snap-track {
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.snap-track::-webkit-scrollbar {
-  display: none;
-}
-
-.snap-card {
-  scroll-snap-align: start;
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes shake {
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-6px); }
+  20%, 40%, 60%, 80% { transform: translateX(6px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-sheet-up,
-  .animate-drawer-in,
-  .animate-gentle-shake,
-  .animate-stagger-in,
-  .animate-view-enter {
-    animation: none !important;
-  }
-  .parallax-backdrop-active,
-  .parallax-backdrop-idle,
-  .spring-transition {
-    transition: none !important;
-    transform: none !important;
-  }
+  .parallax-backdrop-active, .parallax-backdrop-idle { transition: none; transform: none; }
+  .animate-gentle-shake { animation: none; }
+  dialog.sheet, dialog.sheet[data-side="right"] { transform: none; }
+  dialog.sheet[data-state="open"], .animate-stagger-in { animation: fade-in 200ms ease-out; animation-delay: 0ms; }
+  button { transform: none !important; }
 }
 
+/* A printed notice is the notice alone, not the app behind it. */
 @media print {
-  .no-print {
-    display: none !important;
-  }
+  .no-print { display: none !important; }
+  body:has(dialog.sheet[open]) #root { display: none; }
+  dialog.sheet { inset: 0 auto auto 0; width: 100%; max-width: none; max-height: none; margin: 0; overflow: visible; }
 }

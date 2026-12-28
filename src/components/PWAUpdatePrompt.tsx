@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {RefreshCw, X} from 'lucide-react';
+import {X} from 'lucide-react';
 import {registerSW} from 'virtual:pwa-register';
+import {buttonClass} from './ui/controls';
 
 export const PWAUpdatePrompt: React.FC = () => {
   const [needRefresh, setNeedRefresh] = useState(false);
@@ -49,28 +50,24 @@ export const PWAUpdatePrompt: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 lg:bottom-6 left-4 right-4 sm:right-auto sm:max-w-sm z-50 rounded-xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] px-4 py-3 shadow-lg flex items-center justify-between gap-3 animate-stagger-in no-print"
+      className="no-print fixed right-4 bottom-36 left-4 z-30 flex animate-stagger-in items-center justify-between gap-4 rounded-control border border-control bg-surface py-2 pr-2 pl-4 sm:right-auto sm:max-w-sm lg:right-6 lg:bottom-6 lg:left-auto"
     >
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+        <p className="text-label font-semibold text-heading">
           {needRefresh ? 'App update ready' : 'Ready for offline use'}
         </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {needRefresh
-            ? 'Refresh to load the latest Keystone PM build.'
-            : 'Cached locally for fast desktop & mobile launch.'}
+        <p className="text-meta text-subtext">
+          {needRefresh ? 'Refresh to load the latest version.' : 'Saved on this device.'}
         </p>
       </div>
-
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex shrink-0 items-center gap-1">
         {needRefresh && (
           <button
             type="button"
             onClick={() => updateSWRef.current?.(true)}
-            className="min-h-[40px] px-3 rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:text-slate-950 text-white text-xs font-semibold inline-flex items-center gap-1.5 active:scale-[0.97] spring-transition"
+            className={buttonClass('secondary')}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Update</span>
+            Update
           </button>
         )}
         <button
@@ -80,9 +77,9 @@ export const PWAUpdatePrompt: React.FC = () => {
             setOfflineReady(false);
           }}
           aria-label="Dismiss notification"
-          className="min-w-[40px] min-h-[40px] rounded-[10px] flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 spring-transition"
+          className="grid size-11 place-items-center rounded-control text-subtext hover:bg-neutral"
         >
-          <X className="w-4 h-4" />
+          <X className="size-5" aria-hidden="true" />
         </button>
       </div>
     </div>

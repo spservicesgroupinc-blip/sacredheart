@@ -38,6 +38,7 @@ import {
   PortalMode,
   TenantTab,
 } from './lib/pwaNavigation';
+import {inputClass, labelClass} from './components/ui/controls';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {PWAUpdatePrompt} from './components/PWAUpdatePrompt';
 import {OfflineIndicator} from './components/OfflineIndicator';
@@ -153,7 +154,7 @@ export default function App() {
     }
 
     // Keep desktop PWA titlebar & smartphone status bar synced with active theme
-    const themeColor = darkMode ? '#0A0F1D' : '#F8FAFC';
+    const themeColor = '#141414'; // the top bar is ink in both appearances
     let dynamicMeta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (!dynamicMeta) {
       dynamicMeta = document.createElement('meta');
@@ -257,7 +258,7 @@ export default function App() {
       ...prev,
       rent_ledger: [...prev.rent_ledger, nextEntry],
     }));
-    showToast(`Logged ${entry.type} of $${entry.amount.toLocaleString()} to Rent_Ledger.`);
+    showToast(`${entry.type} of $${entry.amount.toLocaleString()} added to the ledger.`);
   };
 
   const handleToggleBlockPayments = (leaseId: string, blocked: boolean) => {
@@ -283,7 +284,7 @@ export default function App() {
       ...prev,
       notices_log: [...prev.notices_log, nextNotice],
     }));
-    showToast(`${notice.notice_type} PDF logged to Notices_Log.`);
+    showToast(`${notice.notice_type} notice added to the log. Nothing was emailed.`);
   };
 
   const handleRunRentEngine = (dateIso: string) => {
@@ -314,7 +315,7 @@ export default function App() {
     }));
     showToast(
       status === 'Dispatched'
-        ? `Ticket ${ticketId} approved & dispatched to vendor.`
+        ? `Ticket ${ticketId} marked dispatched. Call the vendor to schedule it.`
         : `Ticket ${ticketId} marked ${status}.`,
     );
   };
@@ -340,7 +341,7 @@ export default function App() {
       ...prev,
       vendors: [...prev.vendors, {...vendor, vendor_id: `VND-${prev.vendors.length + 1}`}],
     }));
-    showToast(`Added ${vendor.name} (${vendor.trade}) to Vendors.`);
+    showToast(`Added ${vendor.name} (${vendor.trade}) to vendors.`);
   };
 
   const handleSubmitInspection = (
@@ -375,7 +376,7 @@ export default function App() {
         ...prev.vacate_notices,
       ],
     }));
-    showToast('Notice to Vacate logged for management review.');
+    showToast('Notice to Vacate saved.');
   };
 
   const handleSubmitApplication = (
@@ -430,394 +431,348 @@ export default function App() {
     {key: 'forms', label: 'Forms', icon: ClipboardList},
   ];
 
+  const viewButton = (active: boolean) =>
+    `min-h-11 rounded-control px-3 text-label font-medium whitespace-nowrap ${
+      active ? 'bg-ink-raised text-on-ink' : 'text-on-ink-muted hover:text-on-ink'
+    }`;
+  const sideLink = (active: boolean) =>
+    `flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-label font-medium ${
+      active ? 'bg-brand-soft text-heading' : 'text-body hover:bg-neutral'
+    }`;
+  const tabLink = (active: boolean) =>
+    `flex min-h-14 flex-col items-center justify-center text-meta font-medium -outline-offset-4 ${
+      active ? 'text-accent' : 'text-subtext'
+    }`;
+  const tenantOptions = db.leases.map((l) => {
+    const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
+    return (
+      <option key={l.lease_id} value={l.tenant_token}>
+        Unit {u?.unit_number}, {l.tenant_name}
+      </option>
+    );
+  });
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0A0F1D] text-[#0F172A] dark:text-[#E2E8F0]">
-      {/* App Shell Wrapper */}
-      <div className="min-h-screen flex flex-col lg:flex-row">
-        {/* Desktop Sidebar Navigation (256px) */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 border-r border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#121A2C] px-4 py-5 z-30 no-print">
-          <div className="flex items-center gap-2.5 px-2">
-            <div className="w-9 h-9 rounded-[10px] bg-[#0F766E] dark:bg-[#14B8A6] text-white dark:text-slate-950 flex items-center justify-center shrink-0">
-              <KeyRound className="w-5 h-5" />
-            </div>
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap">
-              Keystone PM
-            </span>
+    <div className="flex min-h-dvh flex-col bg-canvas text-body">
+      <header className="on-ink no-print sticky top-0 z-30 bg-ink pt-safe text-on-ink">
+        <div className="flex h-14 items-center justify-between gap-2 px-4 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <KeyRound className="size-6 shrink-0 text-brand" aria-hidden="true" />
+            <span className="truncate text-copy font-semibold">Keystone PM</span>
           </div>
 
-          {/* Portal Switcher (Owner vs Passwordless Tenant View) */}
-          <div className="mt-6 p-1 rounded-[10px] bg-slate-100 dark:bg-[#1E293B] grid grid-cols-2 gap-1">
+          <div role="group" aria-label="View" className="hidden items-center gap-1 lg:flex">
             <button
               type="button"
+              aria-pressed={portalMode === 'owner'}
               onClick={handleSwitchToOwner}
-              className={`min-h-[40px] rounded-[8px] text-xs font-semibold whitespace-nowrap spring-transition ${
-                portalMode === 'owner'
-                  ? 'bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-50 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              className={viewButton(portalMode === 'owner')}
             >
               Owner View
             </button>
             <button
               type="button"
+              aria-pressed={portalMode === 'tenant'}
               onClick={() => handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')}
-              className={`min-h-[40px] rounded-[8px] text-xs font-semibold whitespace-nowrap spring-transition ${
-                portalMode === 'tenant'
-                  ? 'bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-50 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              className={viewButton(portalMode === 'tenant')}
             >
               Tenant Portal
             </button>
           </div>
 
-          {portalMode === 'tenant' && (
-            <div className="mt-3 px-1">
-              <label
-                htmlFor="desktop-tenant-switcher"
-                className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
-              >
-                Active Magic Link
-              </label>
+          <div className="flex shrink-0 items-center lg:hidden">
+            <PWAInstallButton iconOnly />
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="grid size-11 place-items-center rounded-control text-on-ink-muted"
+            >
+              {darkMode ? (
+                <Sun className="size-5" aria-hidden="true" />
+              ) : (
+                <Moon className="size-5" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                portalMode === 'owner'
+                  ? handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')
+                  : handleSwitchToOwner()
+              }
+              className="-mr-2 min-h-11 rounded-control px-2 text-label font-medium whitespace-nowrap text-brand"
+            >
+              {portalMode === 'owner' ? 'Tenant View' : 'Owner View'}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-hairline bg-surface px-3 pt-20 pb-4 lg:flex">
+        {portalMode === 'tenant' && (
+          <div className="mb-4">
+            <label htmlFor="desktop-tenant-switcher" className={labelClass}>
+              Viewing as
+            </label>
+            <select
+              id="desktop-tenant-switcher"
+              value={activeTenantLease?.tenant_token ?? ''}
+              onChange={(e) => handleOpenTenantPortal(e.target.value)}
+              className={inputClass()}
+            >
+              {tenantOptions}
+            </select>
+          </div>
+        )}
+
+        <nav aria-label="Primary navigation" className="flex-1 space-y-1">
+          {portalMode === 'owner'
+            ? ownerNavItems.map(({key, label, icon: Icon, badge}) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={ownerTab === key ? 'page' : undefined}
+                  onClick={() => setOwnerTab(key)}
+                  className={sideLink(ownerTab === key)}
+                >
+                  <Icon
+                    className={`size-5 shrink-0 ${ownerTab === key ? 'text-accent' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                  {badge !== undefined && (
+                    <span className="money ml-auto">
+                      {badge}
+                      <span className="sr-only"> open</span>
+                    </span>
+                  )}
+                </button>
+              ))
+            : tenantNavItems.map(({key, label, icon: Icon}) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={tenantTab === key ? 'page' : undefined}
+                  onClick={() => setTenantTab(key)}
+                  className={sideLink(tenantTab === key)}
+                >
+                  <Icon
+                    className={`size-5 shrink-0 ${tenantTab === key ? 'text-accent' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              ))}
+        </nav>
+
+        <div className="space-y-1 border-t border-hairline pt-3">
+          <PWAInstallButton fullWidth />
+          <button type="button" onClick={() => setDarkMode((d) => !d)} className={sideLink(false)}>
+            {darkMode ? (
+              <Sun className="size-5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Moon className="size-5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{darkMode ? 'Light Appearance' : 'Dark Appearance'}</span>
+          </button>
+        </div>
+      </aside>
+
+      <main
+        className={`flex min-w-0 flex-1 origin-top flex-col pb-(--nav-h) lg:pb-0 lg:pl-56 ${
+          hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
+        }`}
+      >
+        <div
+          key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
+          className="mx-auto flex w-full max-w-6xl flex-1 animate-view-enter flex-col px-4 pt-6 lg:px-8 lg:pt-8 lg:pb-12"
+        >
+          {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
+            <div className="mb-6 flex items-center justify-between gap-4 lg:hidden">
+              <span className="shrink-0 text-label text-subtext">Viewing as</span>
               <select
-                id="desktop-tenant-switcher"
-                value={activeTenantLease?.tenant_token ?? ''}
+                aria-label="Switch demo tenant portal"
+                value={activeTenantLease.tenant_token}
                 onChange={(e) => handleOpenTenantPortal(e.target.value)}
-                className="w-full min-h-[40px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#1E293B] px-2.5 text-xs text-slate-900 dark:text-slate-100"
+                className={`${inputClass()} max-w-60`}
               >
-                {db.leases.map((l) => {
-                  const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
-                  return (
-                    <option key={l.lease_id} value={l.tenant_token}>
-                      Unit {u?.unit_number} — {l.tenant_name}
-                    </option>
-                  );
-                })}
+                {tenantOptions}
               </select>
             </div>
           )}
 
-          {/* Primary Navigation Links */}
-          <nav aria-label="Primary navigation" className="mt-6 flex-1 space-y-1">
-            {portalMode === 'owner'
-              ? ownerNavItems.map(({key, label, icon: Icon, badge}) => {
-                  const active = ownerTab === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setOwnerTab(key)}
-                      className={`w-full min-h-[44px] px-3 rounded-[10px] text-sm font-medium flex items-center justify-between spring-transition ${
-                        active
-                          ? 'bg-teal-50 dark:bg-teal-500/15 text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-3">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span>{label}</span>
-                      </span>
-                      {badge !== undefined && (
-                        <span className="font-mono-num text-xs font-semibold">{badge}</span>
-                      )}
-                    </button>
-                  );
-                })
-              : tenantNavItems.map(({key, label, icon: Icon}) => {
-                  const active = tenantTab === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setTenantTab(key)}
-                      className={`w-full min-h-[44px] px-3 rounded-[10px] text-sm font-medium flex items-center gap-3 spring-transition ${
-                        active
-                          ? 'bg-teal-50 dark:bg-teal-500/15 text-[#0F766E] dark:text-[#2DD4BF] font-semibold'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-          </nav>
+          {portalMode === 'owner' ? (
+            <>
+              {ownerTab === 'overview' && (
+                <OwnerOverview
+                  db={db}
+                  kpis={kpis}
+                  onSelectUnit={(unit: PropertyUnit) => setSelectedUnitId(unit.unit_id)}
+                  onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
+                  onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
+                  onQuickRunEngine={() => {
+                    setOwnerTab('ledger');
+                    handleRunRentEngine('2027-01-01');
+                  }}
+                  onOpenTenantPortal={handleOpenTenantPortal}
+                />
+              )}
+              {ownerTab === 'ledger' && (
+                <OwnerLedgerView
+                  db={db}
+                  lastEngineReport={lastEngineReport}
+                  onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
+                  onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
+                  onPreviewNotice={(notice) => setNoticeModalState({readOnlyNotice: notice})}
+                  onRunRentEngine={handleRunRentEngine}
+                />
+              )}
+              {ownerTab === 'maintenance' && (
+                <OwnerMaintenanceView
+                  db={db}
+                  onUpdateTicketStatus={handleUpdateTicketStatus}
+                  onAddVendor={handleAddVendor}
+                />
+              )}
+              {ownerTab === 'sheets' && (
+                <OwnerSheetsAndFormsView
+                  db={db}
+                  darkMode={darkMode}
+                  onToggleDarkMode={() => setDarkMode((d) => !d)}
+                  onUpdateApplicationStatus={(appId, status) => {
+                    setDb((prev) => ({
+                      ...prev,
+                      rental_applications: prev.rental_applications.map((a) =>
+                        a.application_id === appId ? {...a, status} : a,
+                      ),
+                    }));
+                    showToast(`Application ${status}.`);
+                  }}
+                  onAcknowledgeVacate={(vacateId) => {
+                    setDb((prev) => ({
+                      ...prev,
+                      vacate_notices: prev.vacate_notices.map((v) =>
+                        v.vacate_id === vacateId ? {...v, acknowledged: true} : v,
+                      ),
+                    }));
+                    showToast('Notice to Vacate acknowledged.');
+                  }}
+                  onResetDatabase={() => {
+                    setDb(createSeedDatabase());
+                    setLastEngineReport(null);
+                    setChatByLease({});
+                    showToast('Demo data restored to the original 5 units.');
+                  }}
+                  onSyncFromGas={(remote) => {
+                    setDb((prev) => ({
+                      ...prev,
+                      properties_units: remote.properties_units?.length
+                        ? remote.properties_units
+                        : prev.properties_units,
+                      leases: remote.leases?.length ? remote.leases : prev.leases,
+                      rent_ledger: remote.rent_ledger?.length
+                        ? remote.rent_ledger
+                        : prev.rent_ledger,
+                      maintenance_tickets: remote.maintenance_tickets?.length
+                        ? remote.maintenance_tickets
+                        : prev.maintenance_tickets,
+                      vendors: remote.vendors?.length ? remote.vendors : prev.vendors,
+                      notices_log: remote.notices_log?.length
+                        ? remote.notices_log
+                        : prev.notices_log,
+                    }));
+                    showToast('Synced live Google Sheet data.');
+                  }}
+                />
+              )}
+            </>
+          ) : activeTenantLease && activeTenantUnit ? (
+            <>
+              {tenantTab === 'home' && (
+                <TenantHomeView
+                  unit={activeTenantUnit}
+                  lease={activeTenantLease}
+                  ledger={db.rent_ledger}
+                  onSubmitOnlinePayment={(amount) =>
+                    handleLogLedgerEntry({
+                      lease_id: activeTenantLease.lease_id,
+                      date: '2026-12-28',
+                      type: 'Payment',
+                      amount,
+                      payment_method: 'Online',
+                      notes: 'Tenant Portal ACH payment',
+                      receipt_url: `#rcpt-${Date.now()}`,
+                    })
+                  }
+                  onGoToAIChat={() => setTenantTab('chat')}
+                  onGoToForms={() => setTenantTab('forms')}
+                />
+              )}
+              {tenantTab === 'chat' && (
+                <TenantAIChatView
+                  unit={activeTenantUnit}
+                  lease={activeTenantLease}
+                  vendors={db.vendors}
+                  messages={chatByLease[activeTenantLease.lease_id] ?? []}
+                  onAppendMessage={(msg) =>
+                    setChatByLease((prev) => ({
+                      ...prev,
+                      [activeTenantLease.lease_id]: [
+                        ...(prev[activeTenantLease.lease_id] ?? []),
+                        msg,
+                      ],
+                    }))
+                  }
+                  onCreateTicket={handleCreateTicket}
+                />
+              )}
+              {tenantTab === 'forms' && (
+                <TenantFormsView
+                  unit={activeTenantUnit}
+                  lease={activeTenantLease}
+                  vacantUnits={db.properties_units.filter((u) => u.status === 'Vacant')}
+                  onSubmitInspection={handleSubmitInspection}
+                  onSubmitVacate={handleSubmitVacate}
+                  onSubmitApplication={handleSubmitApplication}
+                />
+              )}
+            </>
+          ) : null}
+        </div>
+      </main>
 
-          {/* Sidebar Bottom Controls */}
-          <div className="pt-4 border-t border-slate-200 dark:border-[#2B3952] space-y-2.5">
-            <PWAInstallButton fullWidth />
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              className="w-full min-h-[44px] px-3 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between spring-transition"
-            >
-              <span>{darkMode ? 'Light Appearance' : 'Dark Appearance'}</span>
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-          </div>
-        </aside>
-
-        {/* Mobile Compact Sticky Top Bar with iOS notch safe-area & direct install trigger */}
-        <header className="lg:hidden sticky top-0 z-30 pt-safe bg-white/95 dark:bg-[#121A2C]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#2B3952] no-print">
-          <div className="h-[52px] px-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-[8px] bg-[#0F766E] dark:bg-[#14B8A6] text-white dark:text-slate-950 flex items-center justify-center shrink-0">
-                <KeyRound className="w-4 h-4" />
-              </div>
-              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-                Keystone PM
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <PWAInstallButton iconOnly />
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-30 flex h-(--nav-h) items-start border-t border-hairline bg-surface *:flex-1 lg:hidden"
+      >
+        {portalMode === 'owner'
+          ? ownerNavItems.map(({key, label, icon: Icon, badge}) => (
               <button
+                key={key}
                 type="button"
-                onClick={() =>
-                  portalMode === 'owner'
-                    ? handleOpenTenantPortal(activeTenantLease?.tenant_token ?? 'MAYA-101K')
-                    : handleSwitchToOwner()
-                }
-                className="min-h-[40px] px-3 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap active:scale-[0.97] spring-transition"
+                aria-current={ownerTab === key ? 'page' : undefined}
+                onClick={() => setOwnerTab(key)}
+                className={tabLink(ownerTab === key)}
               >
-                {portalMode === 'owner' ? 'Tenant View' : 'Owner View'}
+                <Icon className="size-6" strokeWidth={ownerTab === key ? 2.4 : 1.8} aria-hidden="true" />
+                <span>{label}</span>
+                {badge !== undefined && <span className="sr-only">({badge} open)</span>}
               </button>
+            ))
+          : tenantNavItems.map(({key, label, icon: Icon}) => (
               <button
+                key={key}
                 type="button"
-                onClick={() => setDarkMode((d) => !d)}
-                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="min-w-[44px] min-h-[44px] rounded-[10px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 spring-transition"
+                aria-current={tenantTab === key ? 'page' : undefined}
+                onClick={() => setTenantTab(key)}
+                className={tabLink(tenantTab === key)}
               >
-                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <Icon className="size-6" strokeWidth={tenantTab === key ? 2.4 : 1.8} aria-hidden="true" />
+                <span>{label}</span>
               </button>
-            </div>
-          </div>
-        </header>
-
-        {/* Main Content Viewport */}
-        <main
-          className={`flex-1 lg:pl-64 pb-24 lg:pb-12 origin-top ${
-            hasOpenSheet ? 'parallax-backdrop-active' : 'parallax-backdrop-idle'
-          }`}
-        >
-          <div
-            key={`${portalMode}-${portalMode === 'owner' ? ownerTab : tenantTab}`}
-            className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-view-enter"
-          >
-            {portalMode === 'tenant' && activeTenantLease && activeTenantUnit && (
-              <div className="lg:hidden mb-4 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span>Resident Portal</span>
-                <select
-                  aria-label="Switch demo tenant portal"
-                  value={activeTenantLease.tenant_token}
-                  onChange={(e) => handleOpenTenantPortal(e.target.value)}
-                  className="min-h-[38px] rounded-[8px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100"
-                >
-                  {db.leases.map((l) => {
-                    const u = db.properties_units.find((item) => item.unit_id === l.unit_id);
-                    return (
-                      <option key={l.lease_id} value={l.tenant_token}>
-                        Unit {u?.unit_number} — {l.tenant_name}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
-
-            {portalMode === 'owner' ? (
-              <>
-                {ownerTab === 'overview' && (
-                  <OwnerOverview
-                    db={db}
-                    kpis={kpis}
-                    onSelectUnit={(unit: PropertyUnit) => setSelectedUnitId(unit.unit_id)}
-                    onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
-                    onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
-                    onQuickRunEngine={() => {
-                      setOwnerTab('ledger');
-                      handleRunRentEngine('2027-01-01');
-                    }}
-                    onOpenTenantPortal={handleOpenTenantPortal}
-                  />
-                )}
-                {ownerTab === 'ledger' && (
-                  <OwnerLedgerView
-                    db={db}
-                    lastEngineReport={lastEngineReport}
-                    onOpenLogPayment={(leaseId) => setLogPaymentLeaseId(leaseId ?? null)}
-                    onOpenGenerateNotice={(leaseId) => setNoticeModalState({leaseId})}
-                    onPreviewNotice={(notice) => setNoticeModalState({readOnlyNotice: notice})}
-                    onRunRentEngine={handleRunRentEngine}
-                  />
-                )}
-                {ownerTab === 'maintenance' && (
-                  <OwnerMaintenanceView
-                    db={db}
-                    onUpdateTicketStatus={handleUpdateTicketStatus}
-                    onAddVendor={handleAddVendor}
-                  />
-                )}
-                {ownerTab === 'sheets' && (
-                  <OwnerSheetsAndFormsView
-                    db={db}
-                    darkMode={darkMode}
-                    onToggleDarkMode={() => setDarkMode((d) => !d)}
-                    onUpdateApplicationStatus={(appId, status) => {
-                      setDb((prev) => ({
-                        ...prev,
-                        rental_applications: prev.rental_applications.map((a) =>
-                          a.application_id === appId ? {...a, status} : a,
-                        ),
-                      }));
-                      showToast(`Application ${status}.`);
-                    }}
-                    onAcknowledgeVacate={(vacateId) => {
-                      setDb((prev) => ({
-                        ...prev,
-                        vacate_notices: prev.vacate_notices.map((v) =>
-                          v.vacate_id === vacateId ? {...v, acknowledged: true} : v,
-                        ),
-                      }));
-                      showToast('Notice to Vacate acknowledged.');
-                    }}
-                    onResetDatabase={() => {
-                      setDb(createSeedDatabase());
-                      setLastEngineReport(null);
-                      setChatByLease({});
-                      showToast('Demo PM_Database restored to initial 5-unit portfolio.');
-                    }}
-                    onSyncFromGas={(remote) => {
-                      setDb((prev) => ({
-                        ...prev,
-                        properties_units: remote.properties_units?.length
-                          ? remote.properties_units
-                          : prev.properties_units,
-                        leases: remote.leases?.length ? remote.leases : prev.leases,
-                        rent_ledger: remote.rent_ledger?.length
-                          ? remote.rent_ledger
-                          : prev.rent_ledger,
-                        maintenance_tickets: remote.maintenance_tickets?.length
-                          ? remote.maintenance_tickets
-                          : prev.maintenance_tickets,
-                        vendors: remote.vendors?.length ? remote.vendors : prev.vendors,
-                        notices_log: remote.notices_log?.length
-                          ? remote.notices_log
-                          : prev.notices_log,
-                      }));
-                      showToast('Synced live Google Sheet data.');
-                    }}
-                  />
-                )}
-              </>
-            ) : activeTenantLease && activeTenantUnit ? (
-              <>
-                {tenantTab === 'home' && (
-                  <TenantHomeView
-                    unit={activeTenantUnit}
-                    lease={activeTenantLease}
-                    ledger={db.rent_ledger}
-                    onSubmitOnlinePayment={(amount) =>
-                      handleLogLedgerEntry({
-                        lease_id: activeTenantLease.lease_id,
-                        date: '2026-12-28',
-                        type: 'Payment',
-                        amount,
-                        payment_method: 'Online',
-                        notes: 'Tenant Portal ACH payment',
-                        receipt_url: `#rcpt-${Date.now()}`,
-                      })
-                    }
-                    onGoToAIChat={() => setTenantTab('chat')}
-                    onGoToForms={() => setTenantTab('forms')}
-                  />
-                )}
-                {tenantTab === 'chat' && (
-                  <TenantAIChatView
-                    unit={activeTenantUnit}
-                    lease={activeTenantLease}
-                    vendors={db.vendors}
-                    messages={chatByLease[activeTenantLease.lease_id] ?? []}
-                    onAppendMessage={(msg) =>
-                      setChatByLease((prev) => ({
-                        ...prev,
-                        [activeTenantLease.lease_id]: [
-                          ...(prev[activeTenantLease.lease_id] ?? []),
-                          msg,
-                        ],
-                      }))
-                    }
-                    onCreateTicket={handleCreateTicket}
-                  />
-                )}
-                {tenantTab === 'forms' && (
-                  <TenantFormsView
-                    unit={activeTenantUnit}
-                    lease={activeTenantLease}
-                    vacantUnits={db.properties_units.filter((u) => u.status === 'Vacant')}
-                    onSubmitInspection={handleSubmitInspection}
-                    onSubmitVacate={handleSubmitVacate}
-                    onSubmitApplication={handleSubmitApplication}
-                  />
-                )}
-              </>
-            ) : null}
-          </div>
-        </main>
-
-        {/* Mobile Fixed Bottom Thumb Zone Navigation (60px — aggregate sticky <= 14% of 844px viewport) */}
-        <nav
-          aria-label="Mobile bottom navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#121A2C]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#2B3952] pb-safe no-print"
-        >
-          <div
-            className={`grid ${
-              portalMode === 'owner' ? 'grid-cols-4' : 'grid-cols-3'
-            } h-[60px] items-center`}
-          >
-            {portalMode === 'owner'
-              ? ownerNavItems.map(({key, label, icon: Icon, badge}) => {
-                  const active = ownerTab === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setOwnerTab(key)}
-                      className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 relative spring-transition ${
-                        active
-                          ? 'text-[#0F766E] dark:text-[#2DD4BF]'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.8} />
-                      <span className="text-[11px] font-medium leading-none">{label}</span>
-                      {badge !== undefined && (
-                        <span className="sr-only">({badge} open)</span>
-                      )}
-                    </button>
-                  );
-                })
-              : tenantNavItems.map(({key, label, icon: Icon}) => {
-                  const active = tenantTab === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setTenantTab(key)}
-                      className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 spring-transition ${
-                        active
-                          ? 'text-[#0F766E] dark:text-[#2DD4BF]'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.8} />
-                      <span className="text-[11px] font-medium leading-none">{label}</span>
-                    </button>
-                  );
-                })}
-          </div>
-        </nav>
-      </div>
+            ))}
+      </nav>
 
       {/* Modals & Bottom Sheets */}
       {selectedUnit && (
@@ -867,7 +822,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm rounded-[10px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 px-4 py-3 text-sm font-medium shadow-lg animate-stagger-in no-print"
+          className="no-print fixed right-4 bottom-36 left-4 z-40 animate-stagger-in rounded-control border border-ink-raised bg-ink px-4 py-3 text-label font-medium text-on-ink sm:left-auto sm:max-w-sm lg:right-auto lg:bottom-6 lg:left-60"
         >
           {toast}
         </div>

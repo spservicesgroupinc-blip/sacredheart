@@ -84,10 +84,8 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
     }
   };
 
-  const maxKnobPercent = 82;
-
   return (
-    <div className="space-y-1.5">
+    <div>
       <div
         ref={trackRef}
         role="slider"
@@ -102,63 +100,47 @@ export const SwipeToConfirm: React.FC<SwipeToConfirmProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onKeyDown={handleKeyDown}
-        className={`relative h-[52px] w-full rounded-[10px] select-none touch-none overflow-hidden border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+        className={`relative h-14 w-full touch-none overflow-hidden rounded-control border select-none ${
           disabled
-            ? 'opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700'
+            ? 'cursor-not-allowed border-hairline bg-neutral text-subtext opacity-55'
             : isRed
-              ? 'cursor-grab active:cursor-grabbing bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/70'
-              : 'cursor-grab active:cursor-grabbing bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/70'
+              ? 'cursor-grab border-danger bg-danger-soft text-danger active:cursor-grabbing'
+              : 'cursor-grab border-warning bg-warning-soft text-warning active:cursor-grabbing'
         }`}
       >
-        <div
-          className={`absolute inset-y-0 left-0 ${
-            isRed ? 'bg-red-600/15 dark:bg-red-500/25' : 'bg-amber-500/20'
-          }`}
-          style={{
-            width: `${Math.min(100, progress * 100 + 14)}%`,
-            transition: dragging ? 'none' : 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pr-3 pl-14">
+          <span className="truncate text-label font-semibold">{confirmed ? confirmedLabel : label}</span>
+        </div>
 
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none px-14">
-          <span
-            className={`text-sm font-semibold truncate ${
-              isRed
-                ? 'text-red-700 dark:text-red-300'
-                : 'text-amber-800 dark:text-amber-300'
+        {/* The rail is as wide as the knob's travel, so 100% of it is a full swipe. */}
+        <div
+          className="pointer-events-none absolute inset-y-1 right-13 left-1"
+          style={{
+            transform: `translateX(${progress * 100}%)`,
+            transition: dragging ? 'none' : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <div
+            className={`grid h-full w-11 place-items-center rounded-control text-surface ${
+              confirmed ? 'bg-success' : isRed ? 'bg-danger' : 'bg-warning'
             }`}
           >
-            {confirmed ? confirmedLabel : label}
-          </span>
-        </div>
-
-        <div
-          className={`absolute top-1 left-1 w-11 h-11 rounded-[8px] flex items-center justify-center text-white shadow-sm ${
-            confirmed
-              ? 'bg-emerald-600'
-              : isRed
-                ? 'bg-red-600'
-                : 'bg-amber-600'
-          }`}
-          style={{
-            left: `calc(4px + ${progress} * (100% - 52px))`,
-            transition: dragging ? 'none' : 'left 320ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        >
-          {confirmed ? <Check className="w-5 h-5" /> : <ArrowRight className="w-5 h-5" />}
+            {confirmed ? (
+              <Check className="size-5" aria-hidden="true" />
+            ) : (
+              <ArrowRight className="size-5" aria-hidden="true" />
+            )}
+          </div>
         </div>
       </div>
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span>Drag slider right to confirm</span>
-        <button
-          type="button"
-          disabled={disabled || confirmed}
-          onClick={completeAction}
-          className="underline hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-40"
-        >
-          Or click to confirm
-        </button>
-      </div>
+      <button
+        type="button"
+        disabled={disabled || confirmed}
+        onClick={completeAction}
+        className="-ml-2 min-h-11 rounded-control px-2 text-label font-medium whitespace-nowrap text-body underline underline-offset-4"
+      >
+        Or click to confirm
+      </button>
     </div>
   );
 };

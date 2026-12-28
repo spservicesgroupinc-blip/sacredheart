@@ -11,10 +11,10 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 lg:bottom-6 left-4 z-50 flex items-center gap-2.5 rounded-[10px] bg-amber-600 text-white px-4 py-2.5 text-sm font-medium shadow-lg"
+      className="no-print fixed bottom-36 left-4 z-30 flex items-center gap-2 rounded-control border border-warning bg-warning-soft px-4 py-3 text-label font-medium text-warning lg:right-6 lg:bottom-6 lg:left-auto"
     >
-      <WifiOff className="w-4 h-4 shrink-0" />
-      <span>Offline Mode — Showing cached property ledger</span>
+      <WifiOff className="size-5 shrink-0" aria-hidden="true" />
+      <span>You’re offline. Showing the copy saved on this device.</span>
     </div>
   );
 };

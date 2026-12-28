@@ -1,11 +1,13 @@
 import React, {useMemo, useState} from 'react';
-import {Calendar, CreditCard, FileText, Play, Search} from 'lucide-react';
+import {CreditCard, FileText, Play, Search} from 'lucide-react';
 import {
   LedgerEntryType,
   NoticeLogEntry,
   PMDatabase,
   RentEngineRunReport,
 } from '../../types/pm';
+import {buttonClass, inputClass, labelClass, Page, Pick, PickRow} from '../ui/controls';
+import {day, money, month} from '../ui/format';
 
 interface OwnerLedgerViewProps {
   db: PMDatabase;
@@ -66,253 +68,224 @@ export const OwnerLedgerView: React.FC<OwnerLedgerViewProps> = ({
       });
   }, [db.rent_ledger, typeFilter, search, leaseMap]);
 
+  const months: {label: string; rows: typeof filteredLedger}[] = [];
+  for (const row of filteredLedger) {
+    const label = month(row.date);
+    const last = months[months.length - 1];
+    if (last?.label === label) last.rows.push(row);
+    else months.push({label, rows: [row]});
+  }
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Append-Only Rent_Ledger & Notices_Log
+    <Page
+      title="Ledger & Automated Notices"
+      subtitle="Every charge, payment, fee and credit"
+      tools={
+        <button
+          type="button"
+          onClick={() => onOpenGenerateNotice()}
+          className={buttonClass('secondary')}
+        >
+          <FileText className="size-5" aria-hidden="true" />
+          Generate PDF Notice
+        </button>
+      }
+      action={
+        <button type="button" onClick={() => onOpenLogPayment()} className={buttonClass('primary')}>
+          <CreditCard className="size-5" aria-hidden="true" />
+          Log Payment
+        </button>
+      }
+    >
+      {lastEngineReport && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-8 rounded-control border border-hairline bg-surface p-4"
+        >
+          <p className="text-copy font-semibold text-heading">
+            Last Run: {day(lastEngineReport.runDate)}
           </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-            Ledger & Automated Notices
-          </h1>
+          <p className="money mt-1 text-label text-body">
+            {lastEngineReport.chargesCreated} charges, {lastEngineReport.remindersQueued} reminders,{' '}
+            {lastEngineReport.lateFeesApplied} late fees
+          </p>
+          <ul className="mt-2 space-y-1 text-meta text-subtext">
+            {lastEngineReport.details.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => onOpenLogPayment()}
-            className="min-h-[44px] px-4 rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white dark:text-slate-950 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap active:scale-[0.97] spring-transition"
-          >
-            <CreditCard className="w-4 h-4" />
-            <span>Log Payment</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenGenerateNotice()}
-            className="min-h-[44px] px-4 rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap active:scale-[0.97] spring-transition"
-          >
-            <FileText className="w-4 h-4" />
-            <span>Generate PDF Notice</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Daily Automated Rent Engine Simulator */}
-      <section className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-              Daily Automated Rent Engine
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Runs daily at 8:00 AM in Apps Script: posts rent charges on the 1st, emails reminders
-              3 days prior (28th), and applies late fees + overdue notices after the 5-day grace
-              period.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-10 pb-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-label="Rent ledger" className="min-w-0">
+          <div className="flex flex-col gap-3">
+            <PickRow label="Show entry types">
+              {(['All', 'Payment', 'Charge', 'Late Fee', 'Credit'] as TypeFilter[]).map((t) => (
+                <Pick key={t} active={typeFilter === t} onClick={() => setTypeFilter(t)}>
+                  {t}
+                </Pick>
+              ))}
+            </PickRow>
             <div className="relative">
-              <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-subtext"
+                aria-hidden="true"
+              />
               <input
-                type="date"
-                aria-label="Simulate rent engine date"
-                value={engineDate}
-                onChange={(e) => setEngineDate(e.target.value)}
-                className="min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] pl-9 pr-3 font-mono-num text-sm text-slate-900 dark:text-slate-100"
+                type="search"
+                aria-label="Search ledger entries"
+                placeholder="Search tenant, method, notes"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className={`${inputClass()} pl-10`}
               />
             </div>
-            <button
-              type="button"
-              onClick={() => onRunRentEngine(engineDate)}
-              className="min-h-[44px] px-4 rounded-[10px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap active:scale-[0.97] spring-transition"
-            >
-              <Play className="w-4 h-4" />
-              <span>Run Trigger</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>Quick dates:</span>
-          {[
-            ['2026-12-28', 'Dec 28 (Reminders)'],
-            ['2027-01-01', 'Jan 1 (Post Rent)'],
-            ['2027-01-06', 'Jan 6 (Late Fees)'],
-          ].map(([iso, label]) => (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => setEngineDate(iso)}
-              className={`min-h-[34px] px-2.5 rounded-[8px] border spring-transition ${
-                engineDate === iso
-                  ? 'border-[#0F766E] dark:border-[#14B8A6] text-[#0F766E] dark:text-teal-300 bg-teal-50 dark:bg-teal-500/15 font-medium'
-                  : 'border-slate-200 dark:border-[#2B3952] hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {lastEngineReport && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="pt-4 border-t border-slate-200 dark:border-[#2B3952] space-y-2"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
-              <span>Last Run: {lastEngineReport.runDate}</span>
-              <span className="font-mono-num">
-                {lastEngineReport.chargesCreated} charges · {lastEngineReport.remindersQueued}{' '}
-                reminders · {lastEngineReport.lateFeesApplied} late fees
-              </span>
-            </div>
-            <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-              {lastEngineReport.details.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {/* Append-Only Rent Ledger Table */}
-      <section className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 rounded-[10px] bg-slate-200/70 dark:bg-[#151E31] self-start overflow-x-auto max-w-full">
-            {(['All', 'Payment', 'Charge', 'Late Fee', 'Credit'] as TypeFilter[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTypeFilter(t)}
-                className={`min-h-[40px] px-3 rounded-[8px] text-xs font-medium whitespace-nowrap spring-transition ${
-                  typeFilter === t
-                    ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-50 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              aria-label="Search ledger entries"
-              placeholder="Search tenant, method, notes..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-white dark:bg-[#1E293B] pl-10 pr-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
-            />
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] overflow-hidden">
-          <div className="hidden sm:flex items-center justify-between px-6 py-3 border-b border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>Unit · Resident · Description</span>
-            <span>Date & Amount</span>
           </div>
 
           {filteredLedger.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              No ledger entries match your search.
+            <div role="status" className="mt-6 border-t border-hairline py-8">
+              <span className="text-label text-subtext">No ledger entries match your search.</span>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-200 dark:divide-[#2B3952]">
-              {filteredLedger.map((entry) => {
-                const meta = leaseMap.get(entry.lease_id);
-                const isCredit = entry.type === 'Payment' || entry.type === 'Credit';
-                return (
-                  <li
-                    key={entry.entry_id}
-                    className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        Unit {meta?.unitNumber ?? '—'} · {meta?.tenantName ?? entry.lease_id}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {entry.type} · {entry.payment_method} · {entry.notes}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p
-                        className={`font-mono-num text-sm font-bold ${
-                          isCredit
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : entry.type === 'Late Fee'
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-slate-900 dark:text-slate-100'
-                        }`}
+            months.map((group) => (
+              <div key={group.label} className="mt-6">
+                <h2 className="mb-2 text-section">{group.label}</h2>
+                <ul className="border-t border-hairline">
+                  {group.rows.map((entry) => {
+                    const meta = leaseMap.get(entry.lease_id);
+                    const isCredit = entry.type === 'Payment' || entry.type === 'Credit';
+                    return (
+                      <li
+                        key={entry.entry_id}
+                        className="flex items-start justify-between gap-4 border-b border-hairline py-3"
                       >
-                        {isCredit ? '-' : '+'}$
-                        {entry.amount.toLocaleString('en-US', {minimumFractionDigits: 2})}
-                      </p>
-                      <p className="font-mono-num text-xs text-slate-500 dark:text-slate-400">
-                        {entry.date}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                        <div className="min-w-0">
+                          <p className="text-label font-semibold text-heading">
+                            {meta?.tenantName ?? entry.lease_id}
+                            {meta && (
+                              <span className="font-normal text-body">, Unit {meta.unitNumber}</span>
+                            )}
+                          </p>
+                          <p className="text-meta text-body">
+                            {entry.type}, {entry.payment_method}
+                          </p>
+                          <p className="text-meta text-subtext">{entry.notes}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p
+                            className={`money text-label font-semibold ${
+                              isCredit
+                                ? 'text-success'
+                                : entry.type === 'Late Fee'
+                                  ? 'text-danger'
+                                  : 'text-heading'
+                            }`}
+                          >
+                            {isCredit ? '−' : '+'}
+                            {money(entry.amount)}
+                          </p>
+                          <p className="money text-meta text-subtext">{day(entry.date)}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* Notices Log */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
-            Notices Log ({db.notices_log.length})
-          </h2>
-          <button
-            type="button"
-            onClick={() => onOpenGenerateNotice()}
-            className="text-sm font-medium text-[#0F766E] dark:text-[#2DD4BF] hover:underline"
-          >
-            New Notice
-          </button>
-        </div>
+        <aside aria-label="Rent engine and notices" className="min-w-0 space-y-10">
+          <section>
+            <h2 className="text-section">Daily Automated Rent Engine</h2>
+            <p className="mt-2 text-label text-subtext">
+              Posts rent on the 1st, queues reminders on the 28th, and applies late fees after the
+              5-day grace period. It runs daily at 8:00 AM once your Apps Script is set up.
+            </p>
 
-        <div className="rounded-2xl bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-[#2B3952] overflow-hidden">
-          <ul className="divide-y divide-slate-200 dark:divide-[#2B3952]">
-            {db.notices_log
-              .slice()
-              .reverse()
-              .map((notice) => {
-                const meta = leaseMap.get(notice.lease_id);
-                return (
-                  <li
-                    key={notice.notice_id}
-                    className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                        {notice.notice_type} — Unit {meta?.unitNumber ?? '—'}{' '}
-                        {meta?.tenantName ?? notice.lease_id}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {notice.date_sent} · {notice.delivery_method} · {notice.status}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onPreviewNotice(notice)}
-                      className="min-h-[44px] px-3.5 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 active:scale-[0.97] spring-transition"
+            <label htmlFor="rent-engine-date" className={`${labelClass} mt-4`}>
+              Date to run
+            </label>
+            <input
+              id="rent-engine-date"
+              type="date"
+              aria-label="Simulate rent engine date"
+              value={engineDate}
+              onChange={(e) => setEngineDate(e.target.value)}
+              className={`${inputClass()} money`}
+            />
+
+            <div role="group" aria-label="Quick dates" className="mt-2 flex flex-wrap gap-2">
+              {[
+                ['2026-12-28', 'Dec 28 (Reminders)'],
+                ['2027-01-01', 'Jan 1 (Post Rent)'],
+                ['2027-01-06', 'Jan 6 (Late Fees)'],
+              ].map(([iso, label]) => (
+                <Pick key={iso} active={engineDate === iso} onClick={() => setEngineDate(iso)}>
+                  {label}
+                </Pick>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onRunRentEngine(engineDate)}
+              className={buttonClass('secondary', 'mt-4 w-full')}
+            >
+              <Play className="size-5" aria-hidden="true" />
+              Run for this date
+            </button>
+          </section>
+
+          <section>
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-section">Notices Log ({db.notices_log.length})</h2>
+              <button
+                type="button"
+                onClick={() => onOpenGenerateNotice()}
+                className={buttonClass('ghost', '-mr-4')}
+              >
+                New Notice
+              </button>
+            </div>
+            <ul className="mt-1 border-t border-hairline">
+              {db.notices_log
+                .slice()
+                .reverse()
+                .map((notice) => {
+                  const meta = leaseMap.get(notice.lease_id);
+                  return (
+                    <li
+                      key={notice.notice_id}
+                      className="flex items-center justify-between gap-4 border-b border-hairline py-3"
                     >
-                      View PDF
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
-        </div>
-      </section>
-    </div>
+                      <div className="min-w-0">
+                        <p className="text-label font-semibold text-heading">
+                          {notice.notice_type} notice
+                        </p>
+                        <p className="text-meta text-body">
+                          {meta ? `${meta.tenantName}, Unit ${meta.unitNumber}` : notice.lease_id}
+                        </p>
+                        <p className="text-meta text-subtext">
+                          {day(notice.date_sent)}, {notice.delivery_method}, {notice.status}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onPreviewNotice(notice)}
+                        className={buttonClass('secondary', 'shrink-0')}
+                      >
+                        View PDF
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </Page>
   );
 };

@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Check, FileText, Mail, Printer, X} from 'lucide-react';
+import {Check, Printer} from 'lucide-react';
 import {
   Lease,
   NoticeDeliveryMethod,
@@ -9,6 +9,9 @@ import {
   RentLedgerEntry,
 } from '../../types/pm';
 import {calculateLeaseBalance, generateNoticeDocumentContent} from '../../lib/pmEngine';
+import {buttonClass, inputClass, labelClass, Pick} from '../ui/controls';
+import {day, money} from '../ui/format';
+import {Sheet} from '../ui/Sheet';
 
 interface NoticePreviewModalProps {
   units: PropertyUnit[];
@@ -74,7 +77,7 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
     return generateNoticeDocumentContent(noticeType, selectedUnit, selectedLease, balance, dateIso);
   }, [noticeType, selectedUnit, selectedLease, balance, dateIso]);
 
-  const handleDispatchNotice = () => {
+  const handleDispatchNotice = (close: () => void) => {
     if (!selectedLease || !onLogNotice) return;
     onLogNotice({
       lease_id: selectedLease.lease_id,
@@ -86,69 +89,40 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
     });
     setSentSuccess(true);
     window.setTimeout(() => {
-      onClose();
+      close();
     }, 850);
   };
 
   if (!doc || !selectedLease || !selectedUnit) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="notice-generator-title"
+    <Sheet
+      title={readOnlyNotice ? 'Notice PDF Record' : 'PDF Notice Generator'}
+      subtitle="Filled in from the current ledger balance"
+      closeLabel="Close notice modal"
+      size="wide"
+      onClose={onClose}
     >
-      <div className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#1E293B] border-t sm:border border-slate-200 dark:border-[#2B3952] animate-sheet-up max-h-[92vh] flex flex-col">
-        <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mt-3 sm:hidden no-print" />
-
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-[#2B3952] no-print">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-[#0F766E] dark:text-[#2DD4BF]" />
-            <div>
-              <h2
-                id="notice-generator-title"
-                className="text-lg font-semibold text-slate-900 dark:text-slate-50"
-              >
-                {readOnlyNotice ? 'Notice PDF Record' : 'One-Click PDF Notice Generator'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Auto-filled from live Rent_Ledger balance
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close notice modal"
-            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-[10px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 spring-transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-6 overflow-y-auto space-y-5">
+      {(close) => (
+        <div className="space-y-6 pt-4">
           {!readOnlyNotice && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 no-print">
+            <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label
-                  htmlFor="notice-lease-select"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5"
-                >
+                <label htmlFor="notice-lease-select" className={labelClass}>
                   Tenant & Unit
                 </label>
                 <select
                   id="notice-lease-select"
                   value={leaseId}
                   onChange={(e) => setLeaseId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 text-sm text-slate-900 dark:text-slate-100"
+                  className={inputClass()}
                 >
                   {leases.map((lease) => {
                     const u = units.find((item) => item.unit_id === lease.unit_id);
                     const b = calculateLeaseBalance(lease.lease_id, ledger);
                     return (
                       <option key={lease.lease_id} value={lease.lease_id}>
-                        Unit {u?.unit_number} — {lease.tenant_name} (${b.toLocaleString()})
+                        Unit {u?.unit_number}, {lease.tenant_name} (${b.toLocaleString()})
                       </option>
                     );
                   })}
@@ -156,17 +130,14 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
               </div>
 
               <div>
-                <label
-                  htmlFor="notice-type-select"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5"
-                >
+                <label htmlFor="notice-type-select" className={labelClass}>
                   Notice Template
                 </label>
                 <select
                   id="notice-type-select"
                   value={noticeType}
                   onChange={(e) => setNoticeType(e.target.value as NoticeType)}
-                  className="w-full min-h-[44px] rounded-[10px] border border-slate-200 dark:border-[#2B3952] bg-slate-50 dark:bg-[#151E31] px-3 text-sm text-slate-900 dark:text-slate-100"
+                  className={inputClass()}
                 >
                   {NOTICE_TYPES.map((type) => (
                     <option key={type} value={type}>
@@ -178,114 +149,99 @@ export const NoticePreviewModal: React.FC<NoticePreviewModalProps> = ({
             </div>
           )}
 
-          {/* Official Printable Document Surface */}
-          <article className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white text-slate-900 p-6 sm:p-8 space-y-5 shadow-xs">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <p className="text-xs font-semibold tracking-wider text-teal-800">
-                  KEYSTONE PROPERTY MANAGEMENT
-                </p>
-                <h3 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
-                  {doc.title}
-                </h3>
-                <p className="text-sm text-slate-500">{doc.subtitle}</p>
+          {/* The printable page. It stays paper-white in both appearances. */}
+          <article className="-mx-4 space-y-6 border-y border-paper-line bg-paper px-4 py-6 text-paper-text sm:-mx-6 sm:px-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="text-title text-paper-text">{doc.title}</h3>
+                <p className="mt-1 text-label text-paper-muted">{doc.subtitle}</p>
               </div>
-              <div className="text-right font-mono-num text-xs text-slate-600">
-                <p>Date: {doc.dateFormatted}</p>
-                <p className="mt-1">Unit {doc.unitNumber}</p>
+              <div className="text-label text-paper-muted sm:text-right">
+                <p>Keystone Property Management</p>
+                <p>{day(doc.dateFormatted)}</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm border-b border-slate-100 pb-4">
-              <div>
-                <span className="text-xs text-slate-500 block">Resident</span>
-                <span className="font-semibold text-slate-900">{doc.tenantName}</span>
-                <span className="block text-xs text-slate-600 mt-0.5">{doc.propertyAddress}</span>
+            <div className="flex flex-wrap items-end justify-between gap-4 border-y border-paper-line py-4">
+              <div className="min-w-0 text-label">
+                <p className="font-semibold">{doc.tenantName}</p>
+                <p className="text-paper-muted">Unit {doc.unitNumber}</p>
+                <p className="text-paper-muted">{doc.propertyAddress}</p>
               </div>
               <div className="sm:text-right">
-                <span className="text-xs text-slate-500 block">Ledger Balance Due</span>
-                <span className="text-2xl font-bold font-mono-num text-slate-900">
-                  ${doc.balanceDue.toLocaleString('en-US', {minimumFractionDigits: 2})}
-                </span>
+                <p className="text-label text-paper-muted">Ledger Balance Due</p>
+                <p className="money text-title font-semibold">{money(doc.balanceDue)}</p>
               </div>
             </div>
 
-            <div className="space-y-3 text-sm leading-relaxed text-slate-700">
+            <div className="max-w-[65ch] space-y-4 text-label">
               {doc.bodyParagraphs.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}
             </div>
 
-            <div className="pt-5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-paper-line pt-4 text-meta text-paper-muted">
               <span>{doc.footerNote}</span>
               <span>Signature on File</span>
             </div>
           </article>
 
           {!readOnlyNotice && (
-            <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-              <div className="flex items-center gap-1 p-1 rounded-[10px] bg-slate-100 dark:bg-[#151E31]">
-                {(['Email', 'Door Posted'] as NoticeDeliveryMethod[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setDeliveryMethod(m)}
-                    className={`min-h-[40px] px-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap spring-transition ${
-                      deliveryMethod === m
-                        ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-slate-50 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
+            <div className="no-print space-y-4">
+              <div role="group" aria-labelledby="notice-delivery-label">
+                <span id="notice-delivery-label" className={labelClass}>
+                  How you will deliver it
+                </span>
+                <div className="flex gap-2">
+                  {(['Email', 'Door Posted'] as NoticeDeliveryMethod[]).map((m) => (
+                    <Pick key={m} active={deliveryMethod === m} onClick={() => setDeliveryMethod(m)}>
+                      {m}
+                    </Pick>
+                  ))}
+                </div>
+                <p className="mt-2 text-label text-subtext">
+                  Email is not connected yet. Save the PDF and send it yourself, then log it here.
+                </p>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="min-h-[44px] px-4 rounded-[10px] border border-slate-200 dark:border-[#2B3952] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2 active:scale-[0.97] spring-transition"
+                  className={buttonClass('secondary')}
                 >
-                  <Printer className="w-4 h-4" />
-                  <span>Print / Save PDF</span>
+                  <Printer className="size-5" aria-hidden="true" />
+                  Print / Save PDF
                 </button>
                 <button
                   type="button"
                   disabled={sentSuccess}
-                  onClick={handleDispatchNotice}
-                  className="min-h-[44px] px-4 rounded-[10px] bg-[#0F766E] hover:bg-[#115E59] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white dark:text-slate-950 text-sm font-semibold inline-flex items-center gap-2 active:scale-[0.97] spring-transition disabled:opacity-70"
+                  onClick={() => handleDispatchNotice(close)}
+                  className={buttonClass()}
                 >
-                  {sentSuccess ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Logged to Notices_Log</span>
-                    </>
-                  ) : (
-                    <>
-                      <Mail className="w-4 h-4" />
-                      <span>{deliveryMethod === 'Email' ? 'Send & Log PDF' : 'Save Door Notice'}</span>
-                    </>
-                  )}
+                  {sentSuccess && <Check className="size-5" aria-hidden="true" />}
+                  {sentSuccess
+                    ? 'Added to the log'
+                    : deliveryMethod === 'Email'
+                      ? 'Log as Emailed'
+                      : 'Log as Posted'}
                 </button>
               </div>
             </div>
           )}
 
           {readOnlyNotice && (
-            <div className="flex justify-end gap-2.5 no-print">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="min-h-[44px] px-4 rounded-[10px] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-sm font-medium inline-flex items-center gap-2"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Print / Export PDF</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className={buttonClass('primary', 'no-print w-full')}
+            >
+              <Printer className="size-5" aria-hidden="true" />
+              Print / Export PDF
+            </button>
           )}
         </div>
-      </div>
-    </div>
+      )}
+    </Sheet>
   );
 };
