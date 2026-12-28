@@ -1,0 +1,10 @@
+{
+  "name": "Remix Keystone PM",
+  "description": "Installable property management PWA for owner-operator landlords with automated rent ledger, PDF notices, self-service tenant portal, and multimodal AI maintenance triage.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
