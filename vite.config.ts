@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Sacred Heart',
           description:
             'Pay rent, report an issue and see alerts for Sacred Heart Apartments.',
-          theme_color: '#12202F',
-          background_color: '#F1F4F8',
+          theme_color: '#102746',
+          background_color: '#F1F5FB',
           display: 'standalone',
           display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
           orientation: 'any',

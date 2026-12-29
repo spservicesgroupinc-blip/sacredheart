@@ -37,7 +37,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
     : [];
 
   const balance = lease ? calculateLeaseBalance(lease.lease_id, ledger) : 0;
-  // The tenant's standing as a chip: red while rent is owed, green once it is settled.
+  // The tenant's standing as a chip: red while rent is owed, blue once it is settled.
   const standing = !lease
     ? {cls: 'chip', label: 'Vacant'}
     : balance > 0

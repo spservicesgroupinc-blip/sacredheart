@@ -91,7 +91,7 @@ export const LogPaymentSheet: React.FC<LogPaymentSheetProps> = ({
     else close();
   };
 
-  // The tenant's standing as a chip: red while money is owed, green once it is settled.
+  // The tenant's standing as a chip: red while money is owed, blue once it is settled.
   const balanceChip =
     selectedBalance > 0
       ? {cls: 'chip chip-late', label: 'Owes'}

@@ -3,40 +3,38 @@
 @import "@fontsource-variable/manrope/index.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The "Operations" system, chosen by the owner on December 28, 2026: a cool grey canvas,
-   white bordered panels, one green primary and a navy rail. Green is the only action color.
-   Red still means danger and amber still means waiting. */
+/* Cobalt actions, navy navigation and sky blue highlights in both appearances. */
 :root {
-  --c-canvas: oklch(0.966 0.006 245);
-  --c-surface: oklch(0.997 0.002 245);
+  --c-canvas: #f1f5fb;
+  --c-surface: #ffffff;
   --c-neutral: oklch(0.945 0.008 245);
   --c-hairline: oklch(0.9 0.008 245);
   --c-rule: var(--c-hairline);
   --c-control: oklch(0.855 0.012 248);
   --c-edge: var(--c-control);
   /* The navy family: the rail and the dark panels. The same in both appearances. */
-  --c-ink: oklch(0.24 0.035 250);
-  --c-ink-raised: oklch(0.31 0.045 250);
-  --c-on-ink: oklch(0.95 0.008 250);
-  --c-on-ink-muted: oklch(0.7 0.032 252);
+  --c-ink: #102746;
+  --c-ink-raised: #244775;
+  --c-on-ink: #ffffff;
+  --c-on-ink-muted: #bdd2ee;
   --c-side: var(--c-ink);
   --c-side-2: var(--c-ink-raised);
   --c-on-side: var(--c-on-ink);
   --c-on-side-2: var(--c-on-ink-muted);
-  /* Green is the one primary, on every screen. */
-  --c-primary: oklch(0.45 0.13 152);
-  --c-primary-pressed: oklch(0.4 0.13 152);
-  --c-on-primary: oklch(0.985 0.004 150);
+  --c-sky: #69c2ff;
+  --c-primary: #165de6;
+  --c-primary-pressed: #1350c6;
+  --c-on-primary: #ffffff;
   --c-brand: var(--c-primary);
   --c-brand-pressed: var(--c-primary-pressed);
-  --c-brand-soft: color-mix(in oklab, var(--c-primary) 10%, var(--c-surface));
+  --c-brand-soft: color-mix(in srgb, var(--c-primary) 13%, var(--c-surface));
   --c-on-brand: var(--c-on-primary);
-  --c-accent: oklch(0.4 0.12 152);
+  --c-accent: #174cae;
   --c-heading: oklch(0.23 0.02 255);
   --c-body: oklch(0.41 0.02 252);
   --c-subtext: oklch(0.53 0.018 252);
-  --c-success: oklch(0.44 0.12 152);
-  --c-success-soft: color-mix(in oklab, var(--c-success) 11%, var(--c-surface));
+  --c-success: var(--c-accent);
+  --c-success-soft: var(--c-brand-soft);
   --c-warning: oklch(0.45 0.11 62);
   --c-warning-soft: color-mix(in oklab, oklch(0.75 0.13 70) 26%, var(--c-surface));
   --c-danger: oklch(0.5 0.19 27);
@@ -62,27 +60,15 @@
   --s-float: 0 0.25rem 1rem oklch(0.2 0.02 255 / 0.25);
 
   /* The dark value of each color above. */
-  --d-canvas: oklch(0.16 0.012 250);
-  --d-surface: oklch(0.21 0.015 250);
+  --d-canvas: #0b182c;
+  --d-surface: #192539;
   --d-neutral: oklch(0.27 0.018 250);
   --d-hairline: oklch(0.3 0.015 250);
   --d-control: oklch(0.45 0.02 250);
-  --d-ink: oklch(0.24 0.035 250);
-  --d-ink-raised: oklch(0.31 0.045 250);
-  --d-on-ink: oklch(0.95 0.008 250);
-  --d-on-ink-muted: oklch(0.7 0.032 252);
-  --d-primary: oklch(0.52 0.13 152);
-  --d-primary-pressed: oklch(0.47 0.13 152);
-  --d-on-primary: oklch(0.985 0.004 150);
-  --d-brand: oklch(0.52 0.13 152);
-  --d-brand-pressed: oklch(0.47 0.13 152);
-  --d-brand-soft: color-mix(in oklab, var(--d-brand) 16%, var(--d-surface));
-  --d-accent: oklch(0.75 0.11 152);
+  --d-accent: var(--c-sky);
   --d-heading: oklch(0.96 0.005 250);
   --d-body: oklch(0.9 0.01 250);
   --d-subtext: oklch(0.68 0.02 250);
-  --d-success: oklch(0.7 0.12 152);
-  --d-success-soft: color-mix(in oklab, var(--d-success) 18%, var(--d-surface));
   --d-warning: oklch(0.78 0.12 75);
   --d-warning-soft: color-mix(in oklab, oklch(0.75 0.13 70) 22%, var(--d-surface));
   --d-danger: oklch(0.72 0.15 27);
@@ -90,7 +76,7 @@
   --d-info: oklch(0.72 0.1 250);
   --d-info-soft: color-mix(in oklab, var(--d-info) 18%, var(--d-surface));
   --d-scrim: rgb(4 8 14 / 0.7);
-  --d-wash: color-mix(in oklab, var(--d-ink) 8%, var(--d-canvas));
+  --d-wash: color-mix(in oklab, var(--c-ink) 8%, var(--d-canvas));
   --d-s-float: 0 0.25rem 1rem oklch(0 0 0 / 0.45);
 
   color-scheme: light;
@@ -102,27 +88,10 @@
   --c-neutral: var(--d-neutral);
   --c-hairline: var(--d-hairline);
   --c-control: var(--d-control);
-  --c-ink: var(--d-ink);
-  --c-ink-raised: var(--d-ink-raised);
-  --c-on-ink: var(--d-on-ink);
-  --c-on-ink-muted: var(--d-on-ink-muted);
-  --c-side: var(--d-ink);
-  --c-side-2: var(--d-ink-raised);
-  --c-on-side: var(--d-on-ink);
-  --c-on-side-2: var(--d-on-ink-muted);
-  --c-primary: var(--d-primary);
-  --c-primary-pressed: var(--d-primary-pressed);
-  --c-on-primary: var(--d-on-primary);
-  --c-brand: var(--d-brand);
-  --c-brand-pressed: var(--d-brand-pressed);
-  --c-brand-soft: var(--d-brand-soft);
-  --c-on-brand: var(--d-on-primary);
   --c-accent: var(--d-accent);
   --c-heading: var(--d-heading);
   --c-body: var(--d-body);
   --c-subtext: var(--d-subtext);
-  --c-success: var(--d-success);
-  --c-success-soft: var(--d-success-soft);
   --c-warning: var(--d-warning);
   --c-warning-soft: var(--d-warning-soft);
   --c-danger: var(--d-danger);
@@ -153,6 +122,7 @@
   --color-side-2: var(--c-side-2);
   --color-on-side: var(--c-on-side);
   --color-on-side-2: var(--c-on-side-2);
+  --color-nav-highlight: var(--c-sky);
   --color-primary: var(--c-primary);
   --color-primary-pressed: var(--c-primary-pressed);
   --color-on-primary: var(--c-on-primary);

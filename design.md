@@ -5,7 +5,7 @@ The locked system, chosen by the owner on December 28, 2026. It replaces the ear
 **When rules disagree:** the owner's words, then the owner's UI rules, then this file, then Hallmark.
 
 ## The idea
-One green primary per screen. State is a chip, money lives in tables, the month is the rent roll.
+One cobalt primary per screen. State is a chip, money lives in tables, the month is the rent roll.
 - Owner: Rent, Repairs, Units, grouped in the menu as Money, Work and Properties. Ledger, Contractors and Records appear only when their features are on.
 - Tenants: Home, Report an issue, Alerts, plus Messages and Forms when on. The tenant side wears the same system with the same tokens.
 - The navy rail never takes body ink: its text is always `on-ink` / `on-ink-muted`.
@@ -13,9 +13,9 @@ One green primary per screen. State is a chip, money lives in tables, the month 
 ## Tokens
 `src/index.css` is the source of truth. Token names are stable across the redesign; the values changed.
 - `canvas` cool grey page, `surface` white panel, `neutral` wells and quiet fills, `hairline` table and panel rules, `control`/`edge` field and outlined-button borders.
-- `primary` is the green action, always with `on-primary` text. `brand` is the same green family; `accent` is its darker text-on-light form.
+- `primary` is the cobalt action (#165DE6) with white text. Use sky blue (#69C2FF) for highlighted controls on navy (#102746). Use `accent` for blue text.
 - `ink` is the navy rail and dark panels, with `on-ink` and `on-ink-muted` text; `side`, `side-2`, `on-side`, `on-side-2` are aliases for the rail.
-- `danger` is for overdue amounts and destructive acts only. `emergency` is the solid red panel for danger to people, the same in light and dark. `warning` amber, `success` green. `paper` colors remain for the printed notice only.
+- `danger` is for overdue amounts and destructive acts only. `emergency` is the solid red panel for danger to people, the same in light and dark. `warning` amber, `success` blue. `paper` colors remain for the printed notice only.
 - PWA `theme_color` is the navy, `background_color` the canvas.
 
 ## Type
@@ -29,16 +29,16 @@ One green primary per screen. State is a chip, money lives in tables, the month 
 - Rows separate with thin rules, never boxes in boxes.
 
 ## Chips
-State is a chip, never a bare colored word: Paid (green wash), Partial (amber wash), Overdue (red wash), Emergency (solid red, white text), In progress and Approved (green wash), everything else neutral grey. Chip text passes 4.5:1 on its wash.
+State is a chip, never a bare colored word: Paid (blue wash), Partial (amber wash), Overdue (red wash), Emergency (solid red, white text), In progress and Approved (blue wash), everything else neutral grey. Chip text passes 4.5:1 on its wash.
 
 ## Shell
 - From 768px: the navy side menu, grouped Money / Work / Properties, small stroke icons, badge counts, and at the foot the account line, the demo note, and Tenant view.
-- Top bar, sticky: search over tenants, units and tickets; a notifications bell with a count badge; and the single green Record a payment. The top bar is owner furniture; tenants keep the simple bar.
-- Below 768px: navy top bar (wordmark, view switch, dark toggle) and the bottom tab bar; the current tab reads green.
+- Top bar, sticky: search over tenants, units and tickets; a notifications bell with a count badge; and the single cobalt Record a payment. The top bar is owner furniture; tenants keep the simple bar.
+- Below 768px: navy top bar (wordmark, view switch, dark toggle) and the bottom tab bar; the current tab has a sky blue indicator.
 - Icons: small stroke SVGs in the rail, bell and tab bar only, `aria-hidden`, never as a substitute for a word label. No emoji, no status dots, no arrows glued to text.
 
 ## Shared pieces
-`src/components/ui`: `Page`, `Door`, `buttonClass` (primary green filled, secondary outlined, danger soft red, ghost link), `Pick`, `Badge` (chip tones), `Sheet`. Chip classes live in `index.css`.
+`src/components/ui`: `Page`, `Door`, `buttonClass` (primary cobalt filled, secondary outlined, danger soft red, ghost link), `Pick`, `Badge` (chip tones), `Sheet`. Chip classes live in `index.css`.
 
 ## Report conversations
 The conversation inside a report follows iPhone Messages, at the owner's request (December 28, 2026). It is the one place with round shapes.

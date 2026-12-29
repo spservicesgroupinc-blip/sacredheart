@@ -32,8 +32,8 @@ const HiddenTenantScreen = lazy(() =>
   import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenTenantScreen})),
 );
 const THEME_STORAGE_KEY = 'keystone_pm_theme_v1';
-/** The rail navy, oklch(0.24 0.035 250), for the browser and phone chrome. */
-const NAVY = '#12202F';
+/** The rail navy for the browser and phone chrome. */
+const NAVY = '#102746';
 
 /** Small stroke icons for the rail only: chrome, never a replacement for a label. */
 const RAIL_ICONS: Record<string, React.ReactNode> = {
@@ -504,7 +504,7 @@ export default function App({p, send, switchView}: AppProps) {
               <button
                 type="button"
                 onClick={() => setRecording({})}
-                className="min-h-11 rounded-control bg-primary px-3 text-meta font-semibold text-on-primary transition-[background-color,transform] duration-150 ease-settle hover:bg-primary-pressed active:scale-[0.97]"
+                className="min-h-11 rounded-control bg-nav-highlight px-3 text-meta font-semibold text-ink transition-[background-color,transform] duration-150 ease-settle hover:bg-nav-highlight/90 active:scale-[0.97]"
               >
                 Record
               </button>

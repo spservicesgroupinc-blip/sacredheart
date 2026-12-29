@@ -9,7 +9,7 @@ const WORD = {New: 'Received', 'Needs Approval': 'Received', Dispatched: 'Schedu
 
 const STEPS = ['Received', 'Scheduled', 'Fixed'] as const;
 
-/** The step labels from the mockup: the current step green, done steps ink, the rest muted. */
+/** The step labels from the mockup: the current step blue, done steps ink, the rest muted. */
 const Steps: React.FC<{status: (typeof STEPS)[number]}> = ({status}) => {
   const at = STEPS.indexOf(status);
   return (

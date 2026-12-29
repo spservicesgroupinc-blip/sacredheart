@@ -4,7 +4,7 @@ import {isDanger} from '../../lib/danger';
 import {Page} from '../ui/controls';
 import {timeLabel} from './chat/thread';
 
-/** State is a chip: amber while a payment is awaited, green once it is in. */
+/** State is a chip: amber while a payment is awaited, blue once it is in. */
 const chipFor = (a: Alert) =>
   a.kind === 'Receipt'
     ? 'chip chip-good'
