@@ -1,0 +1,7 @@
+.env*
+*.sqlite*
+*.db
+dev-dist/
+design-options/
+node_modules/
+dist/

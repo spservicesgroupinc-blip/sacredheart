@@ -548,7 +548,9 @@ export default function App({p, send, switchView}: AppProps) {
             {darkMode ? 'Light mode' : 'Dark mode'}
           </button>
           <PWAInstallButton fullWidth />
-          {!p.live && <p className="demo-info">Demo with sample tenants. No real email or payments.</p>}
+          {!p.live && <p className="demo-info">{p.scheduled
+            ? 'Demo with sample tenants. No real email or payments.'
+            : 'Shared demo. Use sample data only. Changes can reset at any time.'}</p>}
         </div>
       </aside>
 

@@ -140,9 +140,11 @@ export function setup(
   ask: (text: string, summary: string, photo: string) => Promise<any>,
   /** Sorts a repair report by urgency and may suggest one question. */
   sort: (conversation: string, photo: string) => Promise<Sorted | undefined>,
+  hostedDemo = false,
 ) {
   const env = process.env;
   const live = env.PM_MODE === 'managed';
+  if (hostedDemo && live) throw Error('Managed mode requires a persistent server');
   const file = env.PM_DATABASE;
   if (
     live &&
@@ -205,7 +207,7 @@ export function setup(
   delivery = provider.delivery;
   save();
   // The demo runs on its own too. It has no email or payment provider to reach.
-  const scheduled = !live || env.PM_SCHEDULE === 'yes';
+  const scheduled = !hostedDemo && (!live || env.PM_SCHEDULE === 'yes');
   if (live && !provider.delivery)
     for (const m of s.mail) if (m.status === 'Queued') m.status = 'Preview';
   if (live && provider.delivery)
@@ -218,7 +220,7 @@ export function setup(
     }
     void provider.flush().catch(() => console.error('Outbox requires review'));
   };
-  setInterval(tick, 60000).unref();
+  if (!hostedDemo) setInterval(tick, 60000).unref();
   if (scheduled) tick();
   app.use(express.json({limit: '20mb'}));
   const sessions = new Map<string, {role: string; expires: number}>();
@@ -229,7 +231,7 @@ export function setup(
       const local =
         ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
         ['localhost', '127.0.0.1', '[::1]'].includes(req.hostname);
-      if (!local) return '';
+      if (!local && !hostedDemo) return '';
       if (!token) return 'owner';
     }
     const session = sessions.get(token);

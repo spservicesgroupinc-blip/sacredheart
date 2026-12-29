@@ -1,5 +1,31 @@
 # Sacred Heart automation
 
+## Vercel deployment
+
+Import the repository root using the Other preset and Node 24.x. Leave the output directory override off.
+`vercel.json` installs with the Bun lockfile and runs `npm run build:vercel`. The build packages the Vite
+site and API routing in `.vercel/output`. Keep Vercel system environment variables enabled for environment detection.
+
+| Target | Vercel environment settings |
+| --- | --- |
+| Preview with sample data | Leave `PM_API_ORIGIN` unset. Protect the preview link. |
+| Production URL for a demo | Set `PM_DEMO=yes` in Production only and leave `PM_API_ORIGIN` unset. |
+| Live portal | Set `PM_API_ORIGIN` in Production to a separate HTTPS origin such as `https://api.example.org` with no trailing slash or path. Remove `PM_DEMO`. |
+
+The production build stops if neither option is configured. Redeploy after changing settings.
+Demo visitors can see and edit the same sample portfolio. Sessions and edits can disappear between requests.
+Never enter real information. The demo has no scheduler, external AI, live payments, Sheets access or email delivery.
+
+For live service, run the persistent Node server described under Pilot configuration. Set its `PM_URL` to the
+public Vercel site. Keep database paths, access keys and provider secrets on that server. Vercel forwards
+`/api/*` to it, including webhook requests. Use a separate test backend for any managed previews.
+The Apps Script URL in `automation/sheet.ts` is already configured for the keyed import described under
+Sheets handoff. It cannot serve the portal API.
+
+Local checks on Node 24 are `npm run lint`, `npm test`, `npm run build:vercel` and `node deployment/check.mjs`.
+The last command regenerates local output in demo mode. After deployment check `/api/health`, the sign-in
+screen for live mode, and tenant switching in the demo. Verify provider callbacks separately before live use.
+
 ## Local review
 
 Use Node 22.18+ and the locked dependencies (`bun install --frozen-lockfile`). Run `npm run lint`, `npm test`, `npm run build`, then `npm start`. The default server binds to loopback. It uses in-memory sample data and never contacts email or payment providers. Data resets on restart. Previous localStorage records remain untouched and are not automatically merged. Only use sample data here.
