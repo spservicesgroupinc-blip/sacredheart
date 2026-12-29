@@ -22,12 +22,15 @@ import {
   uid,
   day,
   addLateFee,
+  saveAutomations,
+  forecast,
   settled,
   escalate,
   type State,
 } from './engine.ts';
 import {providers, settlement} from './providers.ts';
 import {features} from '../src/lib/features.ts';
+import {tenantMessage, isReminder} from '../src/lib/automationSettings.ts';
 import {
   acknowledge,
   applySort,
@@ -65,7 +68,8 @@ export function view(s: State, role: string) {
     db,
     issues: issuesFor(s, role),
     alerts: s.mail
-      .filter((m) => m.lease === role && !internal.includes(m.kind) && !unsent.includes(m.status))
+      .filter((m) => m.lease === role && !internal.includes(m.kind) &&
+        (!unsent.includes(m.status) || (m.status === 'Approval' && ['Receipt', 'Partial', 'Fee', 'Ticket', 'Update'].includes(m.kind))))
       .map((m) => ({
         id: m.id,
         at: m.at,
@@ -294,11 +298,11 @@ export function setup(
   });
   const snapshot = (who: string) => ({
     ...view(s, who),
-    ...(who === 'owner' ? {sheetUrl: deployment} : {}),
+    ...(who === 'owner' ? {sheetUrl: deployment, zone: env.PM_ZONE || 'America/Chicago'} : {}),
     role: who,
     live,
     scheduled,
-    fees: true,
+    fees: s.feeMode !== 'Off',
     online: provider.online,
     delivery: provider.delivery,
     today: date(Date.now()),
@@ -321,6 +325,7 @@ export function setup(
         });
       }
       const owner = who === 'owner';
+      if (!owner && ['automations', 'reviewEmail', 'forecast'].includes(a.type)) throw new Refused('Owner access required');
       if (Object.hasOwn(hidden, a.type) && !features[hidden[a.type]])
         throw new Refused('This is turned off');
       if (!owner && a.lease !== undefined && a.lease !== who)
@@ -465,6 +470,20 @@ export function setup(
       } else {
         requireThat(owner, 'Owner access required');
         switch (a.type) {
+          case 'forecast':
+            return void res.json({days: forecast(s, a.settings, now)});
+          case 'automations':
+            saveAutomations(s, a.settings, now, a.confirmFees === true);
+            break;
+          case 'reviewEmail': {
+            const m = s.mail.find(row => row.id === a.message && row.status === 'Approval');
+            requireThat(m && tenantMessage(m.kind) &&
+              typeof a.approve === 'boolean', 'This email is no longer waiting for review.');
+            requireThat(!a.approve || !s.pauseTenantEmail, 'Resume tenant email before approving a draft.');
+            requireThat(!a.approve || eligible(s, m, now), 'The balance or date changed. Skip this draft.');
+            m.status = a.approve ? 'Queued' : isReminder(m.kind) ? 'Cancelled' : 'In app only';
+            break;
+          }
           case 'entry':
             requireThat(
               l &&

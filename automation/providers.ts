@@ -3,6 +3,7 @@ import express from 'express';
 import Stripe from 'stripe';
 import {Resend} from 'resend';
 import {features} from '../src/lib/features.ts';
+import {tenantMessage} from '../src/lib/automationSettings.ts';
 import {
   addEntry,
   balance,
@@ -303,6 +304,12 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
           m.key.startsWith('ask:') && !s.lateFees?.some((q) => 'ask:' + q.key === m.key && !q.added);
         if (answered || !eligible(s, m, Date.now())) {
           m.status = 'Cancelled';
+          save();
+          continue;
+        }
+        // A failed send can become eligible for retry while the owner changes a rule.
+        if (tenantMessage(m.kind) && (s.pauseTenantEmail || s.rules[m.kind] === 'In app only')) {
+          m.status = 'In app only';
           save();
           continue;
         }

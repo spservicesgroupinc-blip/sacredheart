@@ -1,4 +1,5 @@
 import {sheetUrl} from './sheet.ts';
+import {settingsFor} from '../src/lib/automationSettings.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSeedDatabase} from '../src/data/seedDatabase.ts';
@@ -15,6 +16,8 @@ import {
   held,
   addEntry,
   addLateFee,
+  forecast,
+  saveAutomations,
   settled,
   escalate,
 } from './engine.ts';
@@ -32,6 +35,91 @@ function example() {
   run(s, start);
   return {s, l, id};
 }
+test('automatic fees require opt-in, apply only to future rent, and run once after any payment hold', () => {
+  const {s, l, id} = example();
+  const next = {...settingsFor(s), feeMode: 'Automatic' as const};
+  assert.throws(() => saveAutomations(s, next, start, false), /Confirm/);
+  assert.equal(s.automaticFrom, undefined);
+  saveAutomations(s, next, start, true);
+  assert.equal(s.automaticFrom, '2027-01-02');
+  run(s, start + 5 * day);
+  assert.equal(s.lateFees?.[0].added, undefined);
+  const feb = start + 31 * day;
+  run(s, feb + 4 * day);
+  s.pending.test = {lease: id, cents: 500, until: feb + 6 * day};
+  run(s, feb + 5 * day);
+  const fees = () => s.db.rent_ledger.filter(row => row.lease_id === id && row.type === 'Late Fee');
+  assert.equal(fees().length, 0);
+  run(s, feb + 6 * day);
+  run(s, feb + 7 * day);
+  assert.equal(fees().length, 1);
+  assert.equal(fees()[0].amount, l.late_fee_amount);
+  assert.equal(fees()[0].entry_id, 'fee:' + id + '2027-02-01');
+  assert.equal(s.mail.filter(m => m.kind === 'Fee').length, 1);
+  assert.equal(s.lateFees?.filter(q => !q.added).length, 1);
+});
+
+test('off withdraws unanswered fee questions and blocks previously open controls', () => {
+  const {s} = example();
+  run(s, start + 5 * day);
+  const key = s.lateFees![0].key;
+  saveAutomations(s, {...settingsFor(s), feeMode: 'Off'}, start + 5 * day, false);
+  run(s, start + 6 * day);
+  assert.equal(s.lateFees!.length, 0);
+  assert.throws(() => addLateFee(s, key, start + 6 * day), /off/);
+});
+
+test('a forecast models new settings without mutating the portfolio or sending messages', () => {
+  const {s, l} = example();
+  const before = structuredClone(s);
+  const settings = settingsFor(s);
+  const now = start + 26 * day;
+  const days = forecast(s, {...settings, feeMode: 'Automatic'}, now);
+  assert.equal(days.find(d => d.date === '2027-02-01')?.rent, l.rent_amount);
+  assert.equal(days.find(d => d.date === '2027-02-06')?.fees, l.late_fee_amount);
+  assert.equal(forecast(s, settings, now).find(d => d.date === '2027-02-06')?.questions, 1);
+  assert.deepEqual(s, before);
+});
+
+test('custom overdue interval, summary hour and in-app receipts respect the configured rules', () => {
+  const {s, id} = example();
+  const plan = settingsFor(s);
+  plan.rules.Overdue = 'Approval';
+  plan.rules.Digest = 'In app only';
+  plan.rules.Receipt = 'In app only';
+  saveAutomations(s, {...plan, repeat: 3, digestHour: 12}, start, false);
+  run(s, start + day);
+  assert.equal(s.mail.find(m => m.kind === 'Overdue')?.status, 'Approval');
+  assert.ok(!s.mail.some(m => m.kind === 'Digest'));
+  run(s, start + day + 7200000);
+  assert.equal(s.mail.find(m => m.kind === 'Digest')?.status, 'In app only');
+  run(s, start + 3 * day);
+  run(s, start + 4 * day);
+  assert.equal(s.mail.filter(m => m.kind === 'Overdue').length, 2);
+  queue(s, 'Receipt', id, 'demo-receipt', 'Payment received', start + 4 * day);
+  assert.equal(s.mail.at(-1)?.status, 'In app only');
+  assert.equal(view(s, id).alerts[0].text, 'Payment received');
+});
+
+test('tenant email pause leaves alerts in the app, keeps emergency mail active and never backfills', () => {
+  const {s, id} = example();
+  queue(s, 'Ticket', id, 'queued-ticket', 'Repair received', start);
+  saveAutomations(s, {...settingsFor(s), pauseTenantEmail: true}, start, false);
+  queue(s, 'Receipt', id, 'receipt-pause', 'Thanks', start);
+  queue(s, 'Backup', id, 'emergency-test', 'Urgent repair', start);
+  queue(s, 'Alert', id, 'owner-test', 'Repair', start);
+  queue(s, 'Digest', '', 'digest-test', 'Summary', start);
+  const status = (key: string) => s.mail.find(m => m.key === key)?.status;
+  assert.equal(status('queued-ticket'), 'In app only');
+  assert.equal(status('receipt-pause'), 'In app only');
+  assert.equal(view(s, id).alerts[0].text, 'Thanks');
+  for (const key of ['owner-test', 'emergency-test', 'digest-test']) assert.equal(status(key), 'Queued');
+  saveAutomations(s, {...settingsFor(s), pauseTenantEmail: false}, start, false);
+  queue(s, 'Receipt', id, 'new-receipt', 'Payment received', start);
+  assert.equal(status('new-receipt'), 'Queued');
+  assert.equal(status('receipt-pause'), 'In app only');
+});
+
 test('no late fee without an answer, then exactly one', () => {
   const {s, l, id} = example();
   const fees = () => s.db.rent_ledger.filter((e) => e.lease_id === id && e.type === 'Late Fee').length;

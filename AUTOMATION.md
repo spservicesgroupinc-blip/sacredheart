@@ -34,11 +34,25 @@ Open Tenant view to see the app as the tenant who owes rent, or open any tenant 
 
 Demo automations run with email off. Sample data starts three weeks back, so reminders and one late fee question are already there.
 
-## What runs by itself
+## Landlord control panel
+
+Open **Automations** from the landlord navigation or use `/?tab=automations`. Select a rule to change it and save.
+Use the 30-day forecast to test saved rules or preview a rent or fee change before saving. It simulates the
+next 30 property dates with no further payments on a copy of the portfolio. It cannot send mail or add charges.
+
+- Tenant messages support automatic delivery, review first and in-app only. Rent reminders can also be switched off.
+  The tenant email pause keeps automatic messages in the app, leaves drafts for review and never backfills skipped email.
+  It does not pause the ledger, owner summaries or emergency escalation.
+- Automatic fees need explicit confirmation and apply only to rent due from the following property day.
+  Older unpaid rent still requires a decision. Turning fees off removes pending questions and leaves existing charges intact.
+- The control panel shows the server's scheduling and delivery state. Changing rules does not enable a missing
+  provider or scheduler. Managed settings persist in the portfolio. Demo changes can reset.
+
+## Default rules
 
 - Rent is charged on each lease's due day.
 - Reminders go out 5 days before, on the due date, the day after, then weekly while rent is owed.
-- After the grace period the landlord is asked "Did they pay another way?" A late fee is added only when the landlord answers no. No answer means no fee.
+- After the grace period the landlord is asked "Did they pay another way?" In Ask first mode a fee is added only when the landlord confirms nonpayment.
 - Repairs are sorted by the AI. Fire, gas, flooding and sparking are caught by plain rules in `src/lib/danger.ts`, which do not depend on the AI. The landlord is alerted at once and the backup contact after 15 minutes without an answer.
 - The landlord gets one summary after 6 pm.
 

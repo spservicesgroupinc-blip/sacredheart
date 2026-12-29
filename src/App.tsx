@@ -20,11 +20,13 @@ import {TenantAlerts} from './components/tenant/TenantAlerts';
 import {TenantHome} from './components/tenant/TenantHome';
 import {type Outgoing, useOutbox} from './hooks/useOutbox';
 import {calculateLeaseBalance} from './lib/pmEngine';
+import {tenantMessage} from './lib/automationSettings';
 import {leaseFor} from './lib/rent';
 import {type OwnerTab, ownerTabs, parseLaunchIntent, type TenantTab, tenantTabs} from './lib/pwaNavigation';
 import {logout, type Portfolio, type Send} from './Portfolio';
 import type {PMDatabase} from './types/pm';
 
+const AutomationPanel = lazy(() => import('./components/owner/AutomationPanel'));
 const HiddenOwnerScreen = lazy(() =>
   import('./hidden/HiddenScreens').then((m) => ({default: m.HiddenOwnerScreen})),
 );
@@ -37,6 +39,7 @@ const NAVY = '#102746';
 
 /** Small stroke icons for the rail only: chrome, never a replacement for a label. */
 const RAIL_ICONS: Record<string, React.ReactNode> = {
+  automations: <><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></>,
   rent: <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z" />,
   home: <path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z" />,
   ledger: (
@@ -90,6 +93,7 @@ const RAIL_GROUPS: {name: string; keys: string[]}[] = [
   {name: 'Money', keys: ['rent', 'ledger']},
   {name: 'Work', keys: ['repairs', 'contractors']},
   {name: 'Properties', keys: ['units', 'records']},
+  {name: 'Control panel', keys: ['automations']},
 ];
 
 interface SearchResult {
@@ -423,7 +427,8 @@ export default function App({p, send, switchView}: AppProps) {
   const emergencies = waitingRepairs.length;
   const questions = p.lateFees?.filter((q) => !q.added) ?? [];
   const openRepairs = db.maintenance_tickets.filter((t) => t.status !== 'Resolved').length;
-  const badges: Partial<Record<OwnerTab, number>> = {rent: questions.length, repairs: openRepairs};
+  const pendingEmails = tenant ? [] : p.mail.filter(m => m.status === 'Approval' && tenantMessage(m.kind));
+  const badges: Partial<Record<OwnerTab, number>> = {rent: questions.length, repairs: openRepairs, automations: pendingEmails.length};
   const nav: {key: string; label: string; on: boolean; go: () => void; badge?: number}[] = tenant
     ? tenantTabs.map((t) => ({...t, go: () => goTenant(t.key)}))
     : ownerTabs.map((t) => ({...t, go: () => setOwnerTab(t.key), badge: badges[t.key] || undefined}));
@@ -476,6 +481,11 @@ export default function App({p, send, switchView}: AppProps) {
           text: `Emergency: ${t.issue_summary}`,
           go: () => setOwnerTab('repairs'),
         })),
+        ...(pendingEmails.length ? [{
+          id: 'review-emails',
+          text: pendingEmails.length === 1 ? '1 email needs approval' : `${pendingEmails.length} emails need approval`,
+          go: () => setOwnerTab('automations'),
+        }] : []),
       ];
 
   const selected = db.properties_units.find((u) => u.unit_id === open?.unit);
@@ -641,6 +651,12 @@ export default function App({p, send, switchView}: AppProps) {
           )}
           {!tenant && ownerTab === 'units' && (
             <OwnerUnits db={db} today={p.today} onSelectUnit={(u) => setOpen({unit: u.unit_id})} />
+          )}
+          {!tenant && ownerTab === 'automations' && (
+            <Suspense fallback={<p role="status">Opening automations…</p>}>
+              <AutomationPanel p={p} send={send} drafts={pendingEmails} notify={setToast}
+                openRent={() => setOwnerTab('rent')} openRepairs={() => setOwnerTab('repairs')} />
+            </Suspense>
           )}
           {!tenant && ['ledger', 'contractors', 'records'].includes(ownerTab) && (
             <Suspense fallback={<p role="status">Opening…</p>}>

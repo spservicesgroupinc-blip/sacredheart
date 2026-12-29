@@ -1,3 +1,4 @@
+import {settingsFor} from '../src/lib/automationSettings.ts';
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -141,4 +142,35 @@ test('demo: the late fee question is waiting, and the demo payment clears it', a
   assert.equal(paid.data.alerts[0].kind, 'Receipt');
   assert.equal((await act(devon, {type: 'demoPay', cents: 70000})).status, 400);
   assert.equal((await call('', 'portfolio')).data.lateFees.length, 0);
+});
+
+test('only the owner can preview, save and approve routine email rules', async () => {
+  const {call, act} = await start(false);
+  const tenant = (await call('', 'demo-session', {lease: 'LSE-101'})).data.token;
+  const initial = (await call('', 'portfolio')).data;
+  const settings = settingsFor(initial);
+  settings.rules.Ticket = 'Approval';
+  for (const type of ['automations', 'forecast', 'reviewEmail'])
+    assert.equal((await act(tenant, {type, settings})).status, 403);
+  assert.equal((await act('', {type: 'forecast', settings})).status, 200);
+  for (const invalid of [{repeat: 0}, {lead: 29}, {digestHour: -1}, {rules: {...settings.rules, Alert: 'Disabled'}},
+      {rules: {...settings.rules, Ticket: 'unknown'}}, {feeMode: 'Automatic'}])
+    assert.equal((await act('', {type: 'automations', settings: {...settings, ...invalid}})).status, 400);
+  assert.deepEqual((await call('', 'portfolio')).data, initial);
+  const save = await act('', {type: 'automations', settings});
+  assert.equal(save.status, 200);
+  assert.equal(save.data.revision, 1);
+  assert.equal((await act('', {type: 'automations', settings})).status, 400);
+  const report = await act(tenant, {type: 'report', text: 'Window sticks.', photos: []});
+  assert.equal(report.status, 200);
+  assert.equal(report.data.rules, undefined);
+  const owner = (await call('', 'portfolio')).data;
+  const draft = owner.mail.find((m: any) => m.status === 'Approval' && m.kind === 'Ticket');
+  assert.ok(draft);
+  const choice = {type: 'reviewEmail', message: draft.id, approve: true};
+  assert.equal((await act(tenant, choice)).status, 403);
+  assert.equal((await act('', choice)).status, 200);
+  assert.equal((await act('', choice)).status, 400);
+  const after = (await call('', 'portfolio')).data;
+  assert.equal(after.mail.find((m: any) => m.id === draft.id).status, 'Preview');
 });

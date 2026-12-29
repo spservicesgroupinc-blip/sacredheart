@@ -1,12 +1,13 @@
 import {features} from './features';
 
-export type OwnerTab = 'rent' | 'repairs' | 'units' | 'ledger' | 'contractors' | 'records';
+export type OwnerTab = 'rent' | 'repairs' | 'units' | 'automations' | 'ledger' | 'contractors' | 'records';
 export type TenantTab = 'home' | 'report' | 'alerts' | 'chat' | 'forms';
 
 export const ownerTabs: {key: OwnerTab; label: string; on: boolean}[] = [
   {key: 'rent', label: 'Rent', on: true},
   {key: 'repairs', label: 'Repairs', on: true},
   {key: 'units', label: 'Units', on: true},
+  {key: 'automations', label: 'Automations', on: true},
   {key: 'ledger', label: 'Ledger', on: features.history || features.notices || features.verification},
   {key: 'contractors', label: 'Contractors', on: features.contractors},
   {

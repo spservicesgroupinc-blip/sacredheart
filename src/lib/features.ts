@@ -17,7 +17,7 @@ export const features = {
   inboundMail: false,
   /** Google Sheets screen and connection check. */
   sheets: false,
-  /** Email approvals, automation settings, rent preview and the reset button. */
+  /** Legacy ledger history, single-date preview and demo reset. Owner automations are separate. */
   history: false,
   /** Contractor list, assignment and cost estimates. */
   contractors: false,

@@ -171,6 +171,8 @@ test('parseTriageJsonResponse handles plain JSON, markdown code fences, and inva
 test('links open the right screen, old links still work, hidden screens do not', () => {
   assert.deepEqual(parseLaunchIntent(''), {ownerTab: 'rent', tenantTab: 'home', recordPayment: false, ticket: ''});
   assert.equal(parseLaunchIntent('?tab=repairs').ownerTab, 'repairs');
+  assert.equal(parseLaunchIntent('?tab=automations').ownerTab, 'automations');
+  assert.equal(parseLaunchIntent('?tab=automations').tenantTab, 'home');
   assert.equal(parseLaunchIntent('?tab=maintenance').ownerTab, 'repairs');
   assert.equal(parseLaunchIntent('?tab=alerts').tenantTab, 'alerts');
   assert.equal(parseLaunchIntent('?action=log-payment').recordPayment, true);

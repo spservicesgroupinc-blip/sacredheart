@@ -11,6 +11,7 @@ export type Portfolio = State & {
   alerts: Alert[];
   role: string;
   sheetUrl?: string;
+  zone?: string;
   live: boolean;
   delivery: boolean;
   scheduled: boolean;

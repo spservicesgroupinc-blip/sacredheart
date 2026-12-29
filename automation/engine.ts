@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import type {PMDatabase, Lease, ChatMessage, RentLedgerEntry} from '../src/types/pm.ts';
 import {calculateLeaseBalance} from '../src/lib/pmEngine.ts';
 import {features} from '../src/lib/features.ts';
+import {deliveryModes, isReminder, messageKinds, messageLabels, settingsFor, tenantMessage, type AutomationSettings, type ForecastDay} from '../src/lib/automationSettings.ts';
 import {dueOn, isRent, rentStatus, shiftDays as shift, shortDate, unpaidRent} from '../src/lib/rent.ts';
 
 export const defaults = {
@@ -75,6 +76,12 @@ export type State = {
   mail: Mail[];
   rules: Record<string, string>;
   lead: number;
+  revision?: number;
+  pauseTenantEmail?: boolean;
+  feeMode?: AutomationSettings['feeMode'];
+  automaticFrom?: string;
+  repeat?: number;
+  digestHour?: number;
   seen: string[];
   audit: string[];
   pending: Record<
@@ -132,6 +139,81 @@ export function held(s: State, id: string, now: number, penalty = false) {
     Object.values(s.pending).some((p) => p.lease === id && !p.paid && !p.failed && p.until > now),
   );
 }
+export function saveAutomations(s: State, next: AutomationSettings, now: number, confirmed: boolean) {
+  const current = settingsFor(s);
+  requireThat(next && next.revision === current.revision, 'Settings changed elsewhere. Discard your edits and try again.');
+  requireThat(
+    ['Automatic', 'Off', 'Ask first'].includes(next.feeMode) &&
+    typeof next.pauseTenantEmail === 'boolean' &&
+    Number.isInteger(next.lead) && next.lead >= 1 && next.lead <= 28 &&
+    [3, 7, 14].includes(next.repeat) &&
+    Number.isInteger(next.digestHour) && next.digestHour >= 0 && next.digestHour <= 23 &&
+    next.rules && Object.keys(next.rules).length === messageKinds.length &&
+    messageKinds.every(kind => deliveryModes(kind).includes(next.rules[kind])),
+    'Check the automation settings.',
+  );
+  if (next.feeMode === 'Automatic' && current.feeMode !== 'Automatic') {
+    requireThat(confirmed, 'Confirm automatic late fees first.');
+    requireThat(s.db.leases.every(l => l.late_fee_amount <= 10000000 &&
+      Number(l.late_fee_amount.toFixed(2)) === l.late_fee_amount), 'Check the late fee amounts on your leases.');
+    s.automaticFrom = shift(date(now), 1);
+  }
+  if (next.feeMode !== 'Automatic') delete s.automaticFrom;
+  if (next.feeMode === 'Off') {
+    s.lateFees = s.lateFees?.filter(q => q.added);
+    for (const m of s.mail) if (m.key.startsWith('ask:') && m.status === 'Queued') m.status = 'Cancelled';
+  }
+  for (const kind of messageKinds) {
+    const mode = next.rules[kind];
+    if (current.rules[kind] === mode) continue;
+    s.rules[kind] = mode;
+    for (const m of s.mail) {
+      if (m.kind !== kind || !['Queued', 'Approval'].includes(m.status)) continue;
+      // Switching to automatic never releases previously held drafts.
+      if (mode === 'Disabled') m.status = 'Cancelled';
+      else if (mode !== 'Automatic') m.status = mode;
+    }
+  }
+  if (next.pauseTenantEmail) {
+    for (const m of s.mail) {
+      if (tenantMessage(m.kind) && m.status === 'Queued') m.status = 'In app only';
+    }
+  }
+  s.pauseTenantEmail = next.pauseTenantEmail;
+  s.feeMode = next.feeMode;
+  s.lead = next.lead;
+  s.repeat = next.repeat;
+  s.digestHour = next.digestHour;
+  s.revision = current.revision + 1;
+}
+
+/** Run the actual rent cycle on a private copy. No provider, timers or writes. */
+export function forecast(s: State, next: AutomationSettings, now: number) {
+  const copy = structuredClone(s);
+  saveAutomations(copy, next, now, true);
+  const today = date(now);
+  const days: ForecastDay[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const target = shift(today, i);
+    const utc = Date.parse(target + 'T12:00:00Z');
+    const at = utc + (Date.parse(target) - Date.parse(date(utc)));
+    const entries = copy.db.rent_ledger.length;
+    const messages = copy.mail.length;
+    run(copy, at);
+    const rows = copy.db.rent_ledger.slice(entries);
+    const mail = copy.mail.slice(messages);
+    const row = {
+      date: target,
+      rent: rows.filter(isRent).reduce((n, r) => n + r.amount, 0),
+      reminders: mail.filter(m => isReminder(m.kind)).length,
+      fees: rows.filter(r => r.type === 'Late Fee').reduce((n, r) => n + r.amount, 0),
+      questions: mail.filter(m => m.key.startsWith('ask:')).length,
+    };
+    if (row.rent || row.reminders || row.fees || row.questions) days.push(row);
+  }
+  return days;
+}
+
 export function queue(
   s: State,
   kind: Kind,
@@ -145,9 +227,10 @@ export function queue(
   if (s.mail.some((m) => m.key === key)) return;
   const rule = s.rules[kind] || 'Automatic';
   // Nobody can approve a draft while the approval screen is hidden.
-  const mode = rule === 'Approval' && !features.history ? 'Automatic' : rule;
+  const mode = rule === 'Approval' && !features.history && !Object.hasOwn(messageLabels, kind) ? 'Automatic' : rule;
   if (mode === 'Disabled') return;
   const review = mode === 'Approval' || ['Pay or Quit', 'Eviction', 'Entry Notice'].includes(kind);
+  const portalOnly = mode === 'In app only' || (s.pauseTenantEmail && tenantMessage(kind));
   s.mail.push({
     kind,
     lease,
@@ -159,9 +242,10 @@ export function queue(
     balance: amount,
     tries: 0,
     next: now,
-    status: review ? 'Approval' : 'Queued',
+    status: review ? 'Approval' : portalOnly ? 'In app only' : 'Queued',
   });
-  if (review) queue(s, 'Alert', lease, 'review:' + key, 'Review the ' + kind + ' draft.', now, ticket);
+  if (review && !Object.hasOwn(messageLabels, kind))
+    queue(s, 'Alert', lease, 'review:' + key, 'Review the ' + kind + ' draft.', now, ticket);
 }
 export function eligible(s: State, m: Mail, now: number) {
   if (s.rules[m.kind] === 'Disabled') return false;
@@ -217,8 +301,9 @@ function settleQuestions(s: State) {
   s.lateFees = s.lateFees?.filter((q) => q.added || unpaidRent(ledger(s, q.lease), q.cycle) > 0);
 }
 const ledger = (s: State, lease: string) => s.db.rent_ledger.filter((e) => e.lease_id === lease);
-/** The only way a late fee is ever added: the landlord said they did not pay another way. */
+/** Manual and automatic fees share the same payment and duplicate checks. */
 export function addLateFee(s: State, key: string, now: number) {
+  requireThat(s.feeMode !== 'Off', 'Late fees are off.');
   const q = s.lateFees?.find((q) => q.key === key);
   requireThat(q && !q.added, 'This question was already answered');
   requireThat(
@@ -681,7 +766,7 @@ export function run(s: State, now: number) {
         now,
       );
     if (held(s, id, now)) continue;
-    const amount = balance(s, id);
+    let amount = balance(s, id);
     const next =
       upcoming === dueOn(upcoming.slice(0, 7), l.due_day) &&
       upcoming <= l.end_date &&
@@ -725,11 +810,12 @@ export function run(s: State, now: number) {
       const key = 'fee:' + id + e.date;
       const late = (Date.parse(today) - Date.parse(e.date)) / day;
       if (
+        s.feeMode === 'Off' ||
         l.late_fee_amount <= 0 ||
         e.date < s.start ||
         e.date < l.start_date ||
         late < Math.max(1, l.grace_days) ||
-        s.lateFees?.some((q) => q.key === key) ||
+        s.lateFees?.some((q) => q.lease === id && q.cycle.slice(0, 7) === e.date.slice(0, 7)) ||
         // A fee added late carries its own month in its id, so it does not count for this one.
         ledger(s, id).some(
           (f) =>
@@ -742,6 +828,12 @@ export function run(s: State, now: number) {
       const left = unpaidRent(ledger(s, id), e.date);
       if (left <= 0) continue;
       (s.lateFees ??= []).push({key, lease: id, cycle: e.date, amount: l.late_fee_amount, asked: now});
+      if (s.feeMode === 'Automatic' && s.automaticFrom && e.date >= s.automaticFrom &&
+          !held(s, id, now, true)) {
+        addLateFee(s, key, now);
+        amount = balance(s, id);
+        continue;
+      }
       queue(
         s,
         'Alert',
@@ -752,7 +844,7 @@ export function run(s: State, now: number) {
       );
     }
     const standing = rentStatus(l, ledger(s, id), today);
-    if (next && amount + l.rent_amount > 0)
+    if (next && amount + l.rent_amount > 0 && s.rules.Upcoming !== 'Disabled')
       queue(
         s,
         'Upcoming',
@@ -776,7 +868,7 @@ export function run(s: State, now: number) {
       amount > 0 &&
       !s.mail.some((m) => m.kind === 'Fee' && m.lease === id && date(m.at) === today) &&
       (age === 0 ||
-        age % 7 === 1 ||
+        (age >= 1 && (age - 1) % (s.repeat ?? 7) === 0) ||
         s.cases.some(
           (t) =>
             features.verification &&
@@ -816,7 +908,7 @@ export function run(s: State, now: number) {
       timeZone: process.env.PM_ZONE || 'America/Chicago',
     }).format(now),
   );
-  if (hour >= 18) {
+  if (hour >= (s.digestHour ?? 18) && s.rules.Digest !== 'Disabled') {
     // Since the last summary, so an evening payment is in the next one.
     const last = s.mail.reduce((at, m) => (m.kind === 'Digest' && m.at > at ? m.at : at), 0) || now - day;
     const rows = s.mail
