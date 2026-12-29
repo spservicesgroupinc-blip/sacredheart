@@ -9,10 +9,10 @@ site and API routing in `.vercel/output`. Keep Vercel system environment variabl
 | Target | Vercel environment settings |
 | --- | --- |
 | Preview with sample data | Leave `PM_API_ORIGIN` unset. Protect the preview link. |
-| Production URL for a demo | Set `PM_DEMO=yes` in Production only and leave `PM_API_ORIGIN` unset. |
+| Production URL for a demo | No variables required. Leave `PM_API_ORIGIN` unset. |
 | Live portal | Set `PM_API_ORIGIN` in Production to a separate HTTPS origin such as `https://api.example.org` with no trailing slash or path. Remove `PM_DEMO`. |
 
-The production build stops if neither option is configured. Redeploy after changing settings.
+Set `PM_DEMO=no` or `PM_MODE=managed` to block builds without a live API origin. Redeploy after changing settings.
 Demo visitors can see and edit the same sample portfolio. Sessions and edits can disappear between requests.
 Never enter real information. The demo has no scheduler, external AI, live payments, Sheets access or email delivery.
 

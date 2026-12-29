@@ -9,9 +9,10 @@ if (origin) {
   if (url.protocol !== 'https:' || url.origin !== origin || url.host === process.env.VERCEL_URL) {
     throw Error('PM_API_ORIGIN must be a separate HTTPS origin without a trailing slash');
   }
-} else if (process.env.PM_MODE === 'managed' ||
-  (process.env.VERCEL_ENV === 'production' && process.env.PM_DEMO !== 'yes')) {
-  throw Error('Set PM_API_ORIGIN for live use or explicitly select sample data with PM_DEMO=yes');
+} else if (process.env.PM_MODE === 'managed' || process.env.PM_DEMO === 'no') {
+  throw Error('Set PM_API_ORIGIN for live use. Demo mode is disabled.');
+} else {
+  console.log('Building the shared sample-data demo. Set PM_API_ORIGIN for live service.');
 }
 
 await rm(output, {recursive: true, force: true});

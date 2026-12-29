@@ -11,7 +11,11 @@ function generate(env) {
     env: {...process.env, PM_MODE: '', PM_API_ORIGIN: '', PM_DEMO: '', VERCEL_ENV: 'production', ...env},
   });
 }
-assert.match(generate({}).stderr, /Set PM_API_ORIGIN/);
+const production = generate({});
+assert.equal(production.status, 0, production.stderr);
+assert(existsSync('.vercel/output/functions/api.func/index.cjs'));
+assert.match(generate({PM_MODE: 'managed'}).stderr, /Set PM_API_ORIGIN/);
+assert.match(generate({PM_DEMO: 'no'}).stderr, /Set PM_API_ORIGIN/);
 assert.match(generate({PM_API_ORIGIN: 'http://example.org'}).stderr, /separate HTTPS origin/);
 const live = generate({PM_API_ORIGIN: 'https://api.example.org'});
 assert.equal(live.status, 0, live.stderr);
