@@ -168,7 +168,7 @@ export function providers(app: Express, s: State, save: () => void, live: boolea
         if (!email.data) return void res.sendStatus(503);
         if (s.seen.includes(id)) return void res.sendStatus(200);
         const from = (email.data.from.match(/<([^>]+)>/)?.[1] || email.data.from).trim().toLowerCase();
-        const matches = s.db.leases.filter((l) => l.tenant_email.toLowerCase() === from);
+        const matches = s.db.leases.filter((l) => !l.archived_at && l.tenant_email.toLowerCase() === from);
         const body = (email.data.text || '')
           .split(/\nOn .*wrote:|\n>/)[0]
           .trim()

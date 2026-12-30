@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import type {PMDatabase, PropertyUnit} from '../../types/pm';
-import {inputClass, Page, Pick, PickRow} from '../ui/controls';
+import {buttonClass, inputClass, Page, Pick, PickRow} from '../ui/controls';
 import {leaseFor} from '../../lib/rent';
 import {day, dollars} from '../ui/format';
 
@@ -11,7 +11,8 @@ type Filter = keyof typeof FILTERS;
 const COLS =
   'grid grid-cols-[3rem_minmax(0,1fr)_auto_auto] items-center gap-x-3 sm:grid-cols-[3rem_minmax(0,1fr)_8rem_5.5rem_3.5rem] sm:gap-x-4';
 
-export const OwnerUnits: React.FC<{db: PMDatabase; today: string; onSelectUnit: (unit: PropertyUnit) => void}> = ({
+export const OwnerUnits: React.FC<{db: PMDatabase; today: string; onAdd: () => void; onSelectUnit: (unit: PropertyUnit) => void}> = ({
+  onAdd,
   db,
   today,
   onSelectUnit,
@@ -40,6 +41,7 @@ export const OwnerUnits: React.FC<{db: PMDatabase; today: string; onSelectUnit: 
   return (
     <Page
       title="Units and tenants"
+      action={<button className={buttonClass()} onClick={onAdd}>Add tenant</button>}
       subtitle={`${properties} ${properties === 1 ? 'property' : 'properties'}, ${db.properties_units.length} units`}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

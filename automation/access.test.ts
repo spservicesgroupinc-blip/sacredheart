@@ -144,6 +144,39 @@ test('demo: the late fee question is waiting, and the demo payment clears it', a
   assert.equal((await call('', 'portfolio')).data.lateFees.length, 0);
 });
 
+test('owner can replace a tenant without transferring records or portal access', async () => {
+  const {call, act} = await start(false);
+  const before = (await call('', 'portfolio')).data;
+  const old = before.db.leases[0];
+  const remove = {type: 'deleteTenant', lease: old.lease_id};
+  const tenant = (await call('', 'demo-session', {lease: old.lease_id})).data.token;
+  const data = {...old, tenant_name: 'Next Resident', start_date: before.today, end_date: '2099-01-01'};
+  const add = {type: 'addTenant', data};
+  assert.equal((await act(tenant, remove)).status, 403);
+  assert.equal((await act(tenant, add)).status, 403);
+  assert.equal((await act('', add)).status, 400);
+  const removed = await act('', remove);
+  assert.equal(removed.status, 200);
+  assert.equal(removed.data.db.properties_units[0].status, 'Vacant');
+  assert.deepEqual(removed.data.db.rent_ledger, before.db.rent_ledger);
+  assert.deepEqual(removed.data.db.maintenance_tickets, before.db.maintenance_tickets);
+  assert.equal((await call(tenant, 'portfolio')).status, 401);
+  assert.equal((await call('', 'demo-session', {lease: old.lease_id})).status, 403);
+  for (const invalid of [{start_date: '2026-02-31'}, {rent_amount: -1}, {tenant_name: '  '}, {due_day: 32}])
+    assert.equal((await act('', {...add, data: {...data, ...invalid}})).status, 400);
+  const added = await act('', add);
+  assert.equal(added.status, 200);
+  assert.equal(added.data.db.properties_units[0].status, 'Occupied');
+  const next = added.data.db.leases.at(-1);
+  assert.notEqual(next.lease_id, old.lease_id);
+  assert.equal(next.tenant_name, data.tenant_name);
+  assert.equal((await act('', remove)).status, 400);
+  const session = (await call('', 'demo-session', {lease: next.lease_id})).data.token;
+  const portal = (await call(session, 'portfolio')).data;
+  assert.deepEqual(portal.db.rent_ledger, []);
+  assert.deepEqual(portal.issues, []);
+});
+
 test('only the owner can preview, save and approve routine email rules', async () => {
   const {call, act} = await start(false);
   const tenant = (await call('', 'demo-session', {lease: 'LSE-101'})).data.token;

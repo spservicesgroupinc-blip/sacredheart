@@ -13,6 +13,7 @@ export interface PropertyUnit {
 }
 
 export interface Lease {
+  archived_at?: string;
   lease_id: string;
   unit_id: string;
   tenant_name: string;

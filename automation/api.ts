@@ -29,6 +29,7 @@ import {
   type State,
 } from './engine.ts';
 import {providers, settlement} from './providers.ts';
+import {addTenant, deleteTenant} from './tenants.ts';
 import {features} from '../src/lib/features.ts';
 import {tenantMessage, isReminder} from '../src/lib/automationSettings.ts';
 import {
@@ -47,10 +48,10 @@ const RENT = ['Upcoming', 'Due', 'Overdue', 'Fee'];
 const unsent = ['Cancelled', 'Approval', 'Review only', 'Reviewed'];
 const internal = ['Alert', 'Backup', 'Digest'];
 export function view(s: State, role: string) {
-  if (role === 'owner') return {...s, issues: [], alerts: []};
+  if (role === 'owner') return {...s, db: {...s.db, leases: s.db.leases.filter(l => !l.archived_at)}, issues: [], alerts: []};
   const own = (x: {lease_id: string}) => x.lease_id === role;
   const l = s.db.leases.find(own);
-  requireThat(l, 'Unknown lease');
+  requireThat(l && !l.archived_at, 'Unknown lease');
   const db = {
     leases: [{...l, tenant_token: 'current'}],
     properties_units: s.db.properties_units.filter(
@@ -228,6 +229,7 @@ export function setup(
   if (scheduled) tick();
   app.use(express.json({limit: '20mb'}));
   const sessions = new Map<string, {role: string; expires: number}>();
+  const active = (id: string) => s.db.leases.some(l => l.lease_id === id && !l.archived_at);
   const attempts = new Map<string, {at: number; n: number}>();
   function role(req: Request) {
     const token = req.get('authorization') || '';
@@ -239,7 +241,7 @@ export function setup(
       if (!token) return 'owner';
     }
     const session = sessions.get(token);
-    return session && session.expires > Date.now() ? session.role : '';
+    return session && session.expires > Date.now() && (session.role === 'owner' || active(session.role)) ? session.role : '';
   }
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -254,7 +256,7 @@ export function setup(
       const key = req.body?.key;
       const name =
         key === env.PM_OWNER_KEY ? 'owner' : Object.entries(keys).find(([, v]) => v === key)?.[0];
-      if (!name) return void res.sendStatus(401);
+      if (!name || (name !== 'owner' && !active(name))) return void res.sendStatus(401);
       const token = uid();
       sessions.set(token, {role: name, expires: now + 8 * 3600000});
       return void res.json({token});
@@ -267,7 +269,7 @@ export function setup(
     }
     if (req.path === '/demo-session' && !live && req.method === 'POST') {
       const lease = req.body?.lease;
-      if (who !== 'owner' || !s.db.leases.some((l) => l.lease_id === lease))
+      if (who !== 'owner' || !active(lease))
         return void res.sendStatus(403);
       const token = uid();
       sessions.set(token, {role: lease, expires: Date.now() + 8 * 3600000});
@@ -325,13 +327,13 @@ export function setup(
         });
       }
       const owner = who === 'owner';
-      if (!owner && ['automations', 'reviewEmail', 'forecast'].includes(a.type)) throw new Refused('Owner access required');
+      if (!owner && ['automations', 'reviewEmail', 'forecast', 'addTenant', 'deleteTenant'].includes(a.type)) throw new Refused('Owner access required');
       if (Object.hasOwn(hidden, a.type) && !features[hidden[a.type]])
         throw new Refused('This is turned off');
       if (!owner && a.lease !== undefined && a.lease !== who)
         throw new Refused('That is not your account');
       const lease = owner ? a.lease : who;
-      const l = s.db.leases.find((l) => l.lease_id === lease);
+      const l = s.db.leases.find((l) => l.lease_id === lease && !l.archived_at);
       if (owner && live && ['chat', 'inspection', 'vacate', 'application'].includes(a.type))
         throw Error('This is a read-only renter preview');
       if (a.type === 'checkout') {
@@ -470,6 +472,13 @@ export function setup(
       } else {
         requireThat(owner, 'Owner access required');
         switch (a.type) {
+          case 'addTenant':
+            addTenant(s, a.data, date(now));
+            break;
+          case 'deleteTenant':
+            requireThat(l, 'This tenant is no longer assigned to the unit.');
+            deleteTenant(s, l, now);
+            break;
           case 'forecast':
             return void res.json({days: forecast(s, a.settings, now)});
           case 'automations':

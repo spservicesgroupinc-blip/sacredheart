@@ -12,6 +12,7 @@ interface UnitDetailSheetProps {
   lease: Lease | null;
   ledger: RentLedgerEntry[];
   onClose: () => void;
+  onManageTenant: () => void;
   onOpenLogPayment: (leaseId: string) => void;
   onOpenGenerateNotice?: (leaseId: string) => void;
   onToggleBlockPayments: (leaseId: string, blocked: boolean) => void;
@@ -24,6 +25,7 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
   lease,
   ledger,
   onClose,
+  onManageTenant,
   onOpenLogPayment,
   onOpenGenerateNotice,
   onToggleBlockPayments,
@@ -69,6 +71,9 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
               <span className={standing.cls}>{standing.label}</span>
             </p>
 
+            {!lease && unit.status === 'Vacant' && (
+              <button className={buttonClass('primary', 'mt-4 w-full')} onClick={onManageTenant}>Add tenant</button>
+            )}
             {lease && (
               <>
                 <div className="mt-4 grid gap-2">
@@ -103,7 +108,11 @@ export const UnitDetailSheet: React.FC<UnitDetailSheetProps> = ({
                   <Line label="Email">
                     <span className="break-all">{lease.tenant_email}</span>
                   </Line>
+                  {!onOpenTenantView && <Line label="Lease ID">
+                    <span className="break-all text-meta">{lease.lease_id}</span>
+                  </Line>}
                 </dl>
+                <button className={buttonClass('danger', 'mt-3 w-full')} onClick={onManageTenant}>Delete tenant</button>
               </>
             )}
           </section>

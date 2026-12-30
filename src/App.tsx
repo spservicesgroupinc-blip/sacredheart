@@ -6,6 +6,7 @@
 import React, {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {LogPaymentSheet} from './components/modals/LogPaymentSheet';
 import {UnitDetailSheet} from './components/modals/UnitDetailSheet';
+import {TenantSheet} from './components/modals/TenantSheet';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {OwnerRent} from './components/owner/OwnerRent';
 import {isWaiting, OwnerRepairs} from './components/owner/OwnerRepairs';
@@ -318,6 +319,7 @@ export default function App({p, send, switchView}: AppProps) {
 
   // Landlord
   const [open, setOpen] = useState<{unit: string; lease?: string} | null>(null);
+  const [manageTenant, setManageTenant] = useState<{unit?: string; lease?: string} | null>(null);
   const [recording, setRecording] = useState<{lease?: string} | null>(
     !tenant && launch.recordPayment ? {} : null,
   );
@@ -650,7 +652,7 @@ export default function App({p, send, switchView}: AppProps) {
             />
           )}
           {!tenant && ownerTab === 'units' && (
-            <OwnerUnits db={db} today={p.today} onSelectUnit={(u) => setOpen({unit: u.unit_id})} />
+            <OwnerUnits db={db} today={p.today} onAdd={() => setManageTenant({})} onSelectUnit={(u) => setOpen({unit: u.unit_id})} />
           )}
           {!tenant && ownerTab === 'automations' && (
             <Suspense fallback={<p role="status">Opening automations…</p>}>
@@ -780,8 +782,19 @@ export default function App({p, send, switchView}: AppProps) {
         ))}
       </nav>
 
-      {selected && (
+      {!tenant && manageTenant && (
+        <TenantSheet p={p} send={send} initial={manageTenant}
+          onClose={() => setManageTenant(null)}
+          onSaved={(message) => {
+            setManageTenant(null);
+            setOpen(null);
+            setToast(message);
+          }}
+        />
+      )}
+      {!tenant && selected && !manageTenant && (
         <UnitDetailSheet
+          onManageTenant={() => setManageTenant({unit: selected.unit_id, lease: selectedLease?.lease_id})}
           unit={selected}
           lease={selectedLease ?? null}
           ledger={db.rent_ledger}

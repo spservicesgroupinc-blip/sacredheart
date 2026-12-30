@@ -225,6 +225,7 @@ export function queue(
   amount?: number,
 ) {
   if (s.mail.some((m) => m.key === key)) return;
+  if (Object.hasOwn(defaults, kind) && s.db.leases.some(l => l.lease_id === lease && l.archived_at)) return;
   const rule = s.rules[kind] || 'Automatic';
   // Nobody can approve a draft while the approval screen is hidden.
   const mode = rule === 'Approval' && !features.history && !Object.hasOwn(messageLabels, kind) ? 'Automatic' : rule;
@@ -727,6 +728,7 @@ export function run(s: State, now: number) {
       );
   }
   for (const l of s.db.leases) {
+    if (l.archived_at) continue;
     const id = l.lease_id;
     // Every month since the start, so a day the server was off never loses a month's rent.
     const from = l.start_date > s.start ? l.start_date : s.start;
@@ -914,7 +916,7 @@ export function run(s: State, now: number) {
     const rows = s.mail
       .filter((m) => m.key.startsWith('receipt:') && m.at > last)
       .flatMap((m) => s.db.rent_ledger.filter((e) => 'receipt:' + e.entry_id === m.key));
-    const owing = s.db.leases.map((l) => balance(s, l.lease_id)).filter((n) => n > 0);
+    const owing = s.db.leases.filter(l => !l.archived_at).map((l) => balance(s, l.lease_id)).filter((n) => n > 0);
     const open = s.db.maintenance_tickets.filter((t) => t.status !== 'Resolved');
     const emergencies = open.filter((t) => t.urgency === 'Emergency').length;
     const questions = s.lateFees?.filter((q) => !q.added).length ?? 0;
